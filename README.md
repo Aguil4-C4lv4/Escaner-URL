@@ -42,7 +42,29 @@ pip install -r requirements.txt
      --discover --max-pages 25 --max-depth 2 --max-js 10 --json reporte.json
    ```
 
-3. Abrí el visor: `python -m http.server` en la carpeta del repo, entrá a
+3. (Opcional) Recon automatizado con [Baqueano](https://github.com/Aguil4-C4lv4/baqueano).
+   Baqueano enumera subdominios y ShadowProbe se queda solo con los que están en el alcance y responden.
+   Se usa el **mismo archivo de alcance** en todo el pipeline y Baqueano no necesita cambios:
+
+   ```bash
+   # 1. Subdominios por DNS (fuerza bruta + wildcard + AXFR si el NS lo permite)
+   baqueano subs -d ejemplo.com --axfr -o subs.json
+
+   # 2. Filtro de alcance + sonda de vida (https, y http si no contesta)
+   python -m shadowprobe live subs.json --scope scope.txt --handle tu_usuario -o urls.txt
+
+   # 3. Escaneo de lo que quedó vivo
+   python -m shadowprobe scan -i urls.txt --scope scope.txt --handle tu_usuario \
+     --discover --json reporte.json --md reporte.md
+   ```
+
+   `live` descarta por alcance **antes** de mandar cualquier request (las exclusiones ganan), pasa por el
+   mismo cliente con rate limit y User-Agent identificable, y deja en `urls.txt` una URL por línea.
+   `scan -i` también acepta directamente el JSON de `baqueano subs` o `baqueano dirs`.
+   Ojo: Baqueano consulta DNS sin mirar el alcance (los resolvers no son el objetivo), pero el AXFR sí
+   habla con los NS del dominio: usalo solo si el programa lo permite.
+
+4. Abrí el visor: `python -m http.server` en la carpeta del repo, entrá a
    `http://localhost:8000` y arrastrá `reporte.json`. El botón "Ver reporte de ejemplo"
    carga `examples/sample-report.json`.
 
@@ -59,7 +81,7 @@ pip install -r requirements.txt
   listan pero no se piden; no manda payloads ni marcadores: la detección de reflejo usa solo los
   valores que ya traían las URLs del sitio.
 
-## Qué revisa hoy (v0.3)
+## Qué revisa hoy (v0.4)
 
 | Área | Detalle |
 |---|---|
