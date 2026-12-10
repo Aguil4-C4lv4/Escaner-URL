@@ -260,7 +260,8 @@
         "[passive] 12 observaciones, 4 tecnologías",
         "[tls] TLSv1.3",
         "[done] 2 requests HTTP enviados"
-      ]
+      ],
+      "discovery": null
     },
     {
       "tool": "ShadowProbe",
@@ -323,26 +324,472 @@
           ]
         }
       ],
-      "findings": [],
+      "findings": [
+        {
+          "id": "robots-sensitive-paths",
+          "title": "robots.txt menciona rutas que parecen sensibles",
+          "severity": "info",
+          "category": "discovery",
+          "description": "robots.txt no protege nada: solo le pide a los buscadores que no indexen. Estas rutas pueden valer una revisión manual (sin fuerza bruta).",
+          "evidence": [
+            "/backup/"
+          ],
+          "recommendation": "Proteger con autenticación lo que no deba ser público.",
+          "vrt": "Sensitive Data Exposure > Disclosure of Secrets > Publicly accessible Robots.txt",
+          "reportable_alone": false,
+          "note": "No es reportable por sí solo. Solo sirve si alguna ruta expone algo real."
+        },
+        {
+          "id": "security-txt-invalid",
+          "title": "security.txt incompleto o vencido",
+          "severity": "info",
+          "category": "discovery",
+          "description": "security.txt existe pero venció (Expires: 2020-01-01T00:00:00Z).",
+          "evidence": [
+            "https://www.ejemplo.com/.well-known/security.txt"
+          ],
+          "recommendation": "Actualizar security.txt según RFC 9116.",
+          "vrt": "",
+          "reportable_alone": false,
+          "note": "Informativo; no suele pagar."
+        },
+        {
+          "id": "params-url-candidates",
+          "title": "5 parámetros candidatos a open redirect / SSRF",
+          "severity": "info",
+          "category": "discovery",
+          "description": "Por el nombre o el valor, estos parámetros probablemente reciben una URL. Son los primeros lugares donde probar open redirect y SSRF, a mano y dentro de las reglas del programa. ShadowProbe no envió ningún payload.",
+          "evidence": [
+            "callback_url [open-redirect,ssrf] https://www.ejemplo.com/contacto",
+            "next [open-redirect,ssrf] https://www.ejemplo.com/login?next=/cuenta",
+            "target [open-redirect] https://www.ejemplo.com/api/v1/proxy?target=x",
+            "url [ssrf,open-redirect] https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo",
+            "file [ssrf] https://www.ejemplo.com/api/v1/export?file=report.csv"
+          ],
+          "recommendation": "Validar destinos contra una lista de permitidos del lado del servidor.",
+          "vrt": "Unvalidated Redirects and Forwards > Open Redirect > GET-Based / Server Security Misconfiguration > Server-Side Request Forgery (SSRF)",
+          "reportable_alone": false,
+          "note": "Es una pista, no un hallazgo. Para SSRF usá solo un endpoint OOB propio."
+        },
+        {
+          "id": "params-reflected",
+          "title": "1 parámetros que se reflejan en la respuesta",
+          "severity": "info",
+          "category": "discovery",
+          "description": "El valor que ya traía la URL aparece tal cual en el HTML o en Location. Puede ser inofensivo (está codificado en otro lado, es texto plano) o el inicio de un XSS reflejado. Revisá el contexto a mano.",
+          "evidence": [
+            "q (html) https://www.ejemplo.com/buscar?q=zapatillas"
+          ],
+          "recommendation": "Codificar la salida según el contexto (HTML, atributo, JS).",
+          "vrt": "Cross-Site Scripting (XSS) > Reflected > Non-Self",
+          "reportable_alone": false,
+          "note": "Pista para la Fase 3. No es XSS hasta que se demuestre ejecución."
+        }
+      ],
       "summary": {
-        "risk_score": 0,
+        "risk_score": 4,
         "by_severity": {
           "critical": 0,
           "high": 0,
           "medium": 0,
           "low": 0,
-          "info": 0
+          "info": 4
         },
         "reportable_alone": 0,
-        "requests_sent": 1
+        "requests_sent": 10
       },
       "log": [
         "[init] objetivo https://www.ejemplo.com/",
         "[http] 200 https://www.ejemplo.com/",
         "[passive] 0 observaciones, 2 tecnologías",
         "[tls] TLSv1.3",
-        "[done] 1 requests HTTP enviados"
-      ]
+        "[robots] 2 Disallow, 0 sitemaps",
+        "[security.txt] https://www.ejemplo.com/.well-known/security.txt",
+        "[security.txt] política: https://www.ejemplo.com/vdp (leela antes de probar)",
+        "[sitemap] https://www.ejemplo.com/sitemap.xml: 2 entradas",
+        "[js] https://www.ejemplo.com/static/app.js: 2 rutas/URLs (2 dentro del alcance)",
+        "[discover] 5 páginas, 13 endpoints, 8 parámetros, 9 requests",
+        "[done] 10 requests HTTP enviados"
+      ],
+      "discovery": {
+        "options": {
+          "max_pages": 25,
+          "max_depth": 2,
+          "max_js": 10,
+          "max_sitemaps": 3,
+          "respect_robots": true
+        },
+        "requests_sent": 9,
+        "pages_crawled": 5,
+        "robots": {
+          "status": 200,
+          "allow": [],
+          "disallow": [
+            "/privado/",
+            "/backup/"
+          ],
+          "sitemaps": []
+        },
+        "security_txt": {
+          "found": true,
+          "url": "https://www.ejemplo.com/.well-known/security.txt",
+          "fields": {
+            "contact": [
+              "mailto:s@ejemplo.com"
+            ],
+            "expires": [
+              "2020-01-01T00:00:00Z"
+            ],
+            "policy": [
+              "https://www.ejemplo.com/vdp"
+            ]
+          },
+          "expired": true
+        },
+        "sitemaps": [
+          {
+            "url": "https://www.ejemplo.com/sitemap.xml",
+            "index": false,
+            "entries": 2
+          }
+        ],
+        "endpoints": [
+          {
+            "url": "https://www.ejemplo.com/",
+            "method": "GET",
+            "sources": [
+              "start"
+            ],
+            "status": 200,
+            "content_type": "text/html"
+          },
+          {
+            "url": "https://www.ejemplo.com/api/v1/export?file=report.csv",
+            "method": "GET",
+            "sources": [
+              "js:/static/app.js"
+            ],
+            "status": null,
+            "content_type": ""
+          },
+          {
+            "url": "https://www.ejemplo.com/api/v1/proxy?target=x",
+            "method": "GET",
+            "sources": [
+              "js:/static/app.js"
+            ],
+            "status": null,
+            "content_type": ""
+          },
+          {
+            "url": "https://www.ejemplo.com/backup/",
+            "method": "GET",
+            "sources": [
+              "robots"
+            ],
+            "status": null,
+            "content_type": ""
+          },
+          {
+            "url": "https://www.ejemplo.com/buscar?q=zapatillas",
+            "method": "GET",
+            "sources": [
+              "crawl"
+            ],
+            "status": 200,
+            "content_type": "text/html"
+          },
+          {
+            "url": "https://www.ejemplo.com/contacto",
+            "method": "POST",
+            "sources": [
+              "form"
+            ],
+            "status": null,
+            "content_type": ""
+          },
+          {
+            "url": "https://www.ejemplo.com/desde-sitemap",
+            "method": "GET",
+            "sources": [
+              "sitemap",
+              "crawl"
+            ],
+            "status": 200,
+            "content_type": "text/html"
+          },
+          {
+            "url": "https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo",
+            "method": "GET",
+            "sources": [
+              "crawl"
+            ],
+            "status": 200,
+            "content_type": "text/html"
+          },
+          {
+            "url": "https://www.ejemplo.com/login?next=/cuenta",
+            "method": "GET",
+            "sources": [
+              "crawl",
+              "form"
+            ],
+            "status": 200,
+            "content_type": "text/html"
+          },
+          {
+            "url": "https://www.ejemplo.com/privado/",
+            "method": "GET",
+            "sources": [
+              "robots"
+            ],
+            "status": null,
+            "content_type": ""
+          },
+          {
+            "url": "https://www.ejemplo.com/privado/x",
+            "method": "GET",
+            "sources": [
+              "crawl"
+            ],
+            "status": null,
+            "content_type": ""
+          },
+          {
+            "url": "https://www.ejemplo.com/salir/logout",
+            "method": "GET",
+            "sources": [
+              "crawl"
+            ],
+            "status": null,
+            "content_type": ""
+          },
+          {
+            "url": "https://www.ejemplo.com/static/app.js",
+            "method": "GET",
+            "sources": [
+              "script"
+            ],
+            "status": null,
+            "content_type": ""
+          }
+        ],
+        "forms": [
+          {
+            "action": "https://www.ejemplo.com/contacto",
+            "method": "POST",
+            "fields": [
+              {
+                "name": "email",
+                "type": "input",
+                "value": ""
+              },
+              {
+                "name": "callback_url",
+                "type": "hidden",
+                "value": ""
+              }
+            ],
+            "page": "https://www.ejemplo.com/"
+          },
+          {
+            "action": "https://www.ejemplo.com/login?next=/cuenta",
+            "method": "GET",
+            "fields": [
+              {
+                "name": "user",
+                "type": "input",
+                "value": ""
+              }
+            ],
+            "page": "https://www.ejemplo.com/login?next=/cuenta"
+          }
+        ],
+        "js_files": [
+          {
+            "url": "https://www.ejemplo.com/static/app.js",
+            "endpoints": 2,
+            "in_scope": 2
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "tags": [
+              "xss-reflected"
+            ],
+            "reasons": [
+              "el valor 'zapatillas' aparece sin codificar en la respuesta (html)"
+            ],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/buscar?q=zapatillas",
+                "source": "crawl",
+                "method": "GET",
+                "value": "zapatillas"
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": [
+              {
+                "url": "https://www.ejemplo.com/buscar?q=zapatillas",
+                "value": "zapatillas",
+                "context": "html"
+              }
+            ]
+          },
+          {
+            "name": "callback_url",
+            "tags": [
+              "open-redirect",
+              "ssrf"
+            ],
+            "reasons": [
+              "el nombre 'callback_url' suele usarse para redirigir",
+              "el nombre 'callback_url' suele recibir una URL o recurso que el servidor busca"
+            ],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/contacto",
+                "source": "form",
+                "method": "POST",
+                "value": ""
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": []
+          },
+          {
+            "name": "next",
+            "tags": [
+              "open-redirect",
+              "ssrf"
+            ],
+            "reasons": [
+              "el nombre 'next' suele usarse para redirigir",
+              "el valor de ejemplo parece una URL o ruta: /cuenta"
+            ],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/login?next=/cuenta",
+                "source": "crawl",
+                "method": "GET",
+                "value": "/cuenta"
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": []
+          },
+          {
+            "name": "target",
+            "tags": [
+              "open-redirect"
+            ],
+            "reasons": [
+              "el nombre 'target' suele usarse para redirigir"
+            ],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/api/v1/proxy?target=x",
+                "source": "js:/static/app.js",
+                "method": "GET",
+                "value": "x"
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": []
+          },
+          {
+            "name": "url",
+            "tags": [
+              "ssrf",
+              "open-redirect"
+            ],
+            "reasons": [
+              "el nombre 'url' suele recibir una URL o recurso que el servidor busca",
+              "el valor de ejemplo parece una URL o ruta: https://www.ejemplo.com/promo",
+              "el valor aparece en la cabecera Location de la redirección"
+            ],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo",
+                "source": "crawl",
+                "method": "GET",
+                "value": "https://www.ejemplo.com/promo"
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": [
+              {
+                "url": "https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo",
+                "value": "https://www.ejemplo.com/promo",
+                "context": "location-header"
+              }
+            ]
+          },
+          {
+            "name": "file",
+            "tags": [
+              "ssrf"
+            ],
+            "reasons": [
+              "el nombre 'file' suele recibir una URL o recurso que el servidor busca"
+            ],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/api/v1/export?file=report.csv",
+                "source": "js:/static/app.js",
+                "method": "GET",
+                "value": "report.csv"
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": []
+          },
+          {
+            "name": "email",
+            "tags": [],
+            "reasons": [],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/contacto",
+                "source": "form",
+                "method": "POST",
+                "value": ""
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": []
+          },
+          {
+            "name": "user",
+            "tags": [],
+            "reasons": [],
+            "occurrences": [
+              {
+                "url": "https://www.ejemplo.com/login?next=/cuenta",
+                "source": "form",
+                "method": "GET",
+                "value": ""
+              }
+            ],
+            "total_occurrences": 1,
+            "reflections": []
+          }
+        ],
+        "out_of_scope_hosts": [
+          "fuera.net"
+        ],
+        "skipped": {
+          "robots": [
+            "https://www.ejemplo.com/privado/x"
+          ],
+          "unsafe": [
+            "https://www.ejemplo.com/salir/logout"
+          ],
+          "budget": []
+        }
+      }
     }
   ]
 }

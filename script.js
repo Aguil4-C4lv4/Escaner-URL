@@ -13,7 +13,23 @@ const scoreValue = document.getElementById("scoreValue");
 const template = document.getElementById("findingTemplate");
 const clock = document.getElementById("clock");
 
+const discoverySection = document.getElementById("discoverySection");
+const paramRows = document.getElementById("paramRows");
+const endpointList = document.getElementById("endpointList");
+const endpointCount = document.getElementById("endpointCount");
+const discoveryMeta = document.getElementById("discoveryMeta");
+const discoveryStats = document.getElementById("discoveryStats");
+const filterButtons = document.querySelectorAll(".discovery-filters button");
+
+const TAG_LABELS = {
+  "open-redirect": "open redirect",
+  ssrf: "SSRF",
+  "xss-reflected": "reflejado"
+};
+
 let loadedReports = [];
+let currentDiscovery = null;
+let currentFilter = "interesting";
 
 function pushTerminal(text, tone = "") {
   const line = document.createElement("p");
@@ -93,6 +109,110 @@ function renderFindings(findings) {
   });
 }
 
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) {
+    node.className = className;
+  }
+  if (text !== undefined) {
+    node.textContent = text;
+  }
+  return node;
+}
+
+function renderParams() {
+  paramRows.replaceChildren();
+  const params = (currentDiscovery?.parameters || []).filter((param) => {
+    if (currentFilter === "all") {
+      return true;
+    }
+    if (currentFilter === "interesting") {
+      return param.tags.length > 0;
+    }
+    return param.tags.includes(currentFilter);
+  });
+
+  if (!params.length) {
+    const row = el("tr");
+    const cell = el("td", "param-where", "Sin parámetros para este filtro.");
+    cell.colSpan = 3;
+    row.appendChild(cell);
+    paramRows.appendChild(row);
+    return;
+  }
+
+  params.forEach((param) => {
+    const row = el("tr");
+    const nameCell = el("td");
+    nameCell.appendChild(el("code", "", param.name));
+
+    const tagCell = el("td");
+    if (!param.tags.length) {
+      tagCell.appendChild(el("span", "param-where", "-"));
+    }
+    param.tags.forEach((tag) => tagCell.appendChild(el("span", `tag-pill tag-${tag}`, TAG_LABELS[tag] || tag)));
+    (param.reasons || []).slice(0, 2).forEach((reason) => tagCell.appendChild(el("span", "param-reason", reason)));
+
+    const whereCell = el("td");
+    const places = [
+      ...(param.reflections || []).map((r) => `${r.url} (${r.context})`),
+      ...(param.occurrences || []).map((o) => `${o.method} ${o.url} [${o.source}]`)
+    ];
+    places.slice(0, 3).forEach((place) => whereCell.appendChild(el("div", "param-where", place)));
+    if (param.total_occurrences > 3) {
+      whereCell.appendChild(el("div", "param-where", `+${param.total_occurrences - 3} más`));
+    }
+
+    row.append(nameCell, tagCell, whereCell);
+    paramRows.appendChild(row);
+  });
+}
+
+function renderDiscovery(discovery) {
+  currentDiscovery = discovery;
+  discoverySection.hidden = !discovery;
+  if (!discovery) {
+    return;
+  }
+
+  const params = discovery.parameters || [];
+  const endpoints = discovery.endpoints || [];
+  discoveryStats.textContent = `${discovery.pages_crawled} paginas | ${params.length} params | ${discovery.requests_sent} req`;
+  endpointCount.textContent = `${endpoints.length}`;
+
+  discoveryMeta.replaceChildren();
+  const robots = discovery.robots || {};
+  const sec = discovery.security_txt || {};
+  const lines = [
+    `robots.txt: ${robots.disallow ? `${robots.disallow.length} Disallow` : `no (${robots.status ?? "sin respuesta"})`}`,
+    `security.txt: ${sec.found ? `${sec.url}${sec.expired ? " (vencido)" : ""}` : "no encontrado"}`,
+    `sitemaps: ${(discovery.sitemaps || []).length} | JS: ${(discovery.js_files || []).length} | forms: ${(discovery.forms || []).length}`
+  ];
+  ((sec.fields || {}).policy || []).forEach((policy) => lines.push(`politica: ${policy}`));
+  if ((discovery.out_of_scope_hosts || []).length) {
+    lines.push(`fuera de alcance (no tocados): ${discovery.out_of_scope_hosts.join(", ")}`);
+  }
+  lines.forEach((line) => discoveryMeta.appendChild(el("span", "", line)));
+
+  endpointList.replaceChildren();
+  endpoints.forEach((endpoint) => {
+    const status = endpoint.status ? ` ${endpoint.status}` : "";
+    endpointList.appendChild(
+      el("p", "terminal-line dim", `${endpoint.method}${status} ${endpoint.url}  [${endpoint.sources.join(", ")}]`)
+    );
+  });
+
+  renderParams();
+}
+
+filterButtons.forEach((button) =>
+  button.addEventListener("click", () => {
+    currentFilter = button.dataset.filter;
+    filterButtons.forEach((other) => other.classList.toggle("is-active", other === button));
+    renderParams();
+  })
+);
+
 function showReport(report) {
   const summary = report.summary || {};
   const score = Number(summary.risk_score) || 0;
@@ -106,9 +226,13 @@ function showReport(report) {
   renderSummary([
     ["Hallazgos", findings.length],
     ["Reportables solos", summary.reportable_alone ?? 0],
-    ["Tecnologias detectadas", technologies.length]
+    ["Tecnologias detectadas", technologies.length],
+    ...(report.discovery
+      ? [["Parametros interesantes", (report.discovery.parameters || []).filter((p) => p.tags.length).length]]
+      : [])
   ]);
   renderFindings(findings);
+  renderDiscovery(report.discovery || null);
 
   terminalLog.replaceChildren();
   pushTerminal(`[report] ${report.tool || "ShadowProbe"} ${report.version || ""} -> ${report.target}`);

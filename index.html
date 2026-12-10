@@ -125,6 +125,41 @@
           <div class="terminal" id="terminalLog" aria-live="polite"></div>
         </article>
       </section>
+
+      <section class="discovery-layout" id="discoverySection" hidden>
+        <article class="results-card">
+          <div class="card-head">
+            <span class="tag">Discovery</span>
+            <span class="mono" id="discoveryStats">Module 05</span>
+          </div>
+
+          <div class="discovery-filters" role="group" aria-label="Filtrar parámetros">
+            <button type="button" class="ghost-btn is-active" data-filter="interesting">Interesantes</button>
+            <button type="button" class="ghost-btn" data-filter="open-redirect">Open redirect</button>
+            <button type="button" class="ghost-btn" data-filter="ssrf">SSRF</button>
+            <button type="button" class="ghost-btn" data-filter="xss-reflected">Reflejados</button>
+            <button type="button" class="ghost-btn" data-filter="all">Todos</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="param-table">
+              <thead>
+                <tr><th>Parámetro</th><th>Candidato a</th><th>Dónde</th></tr>
+              </thead>
+              <tbody id="paramRows"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="terminal-card">
+          <div class="card-head">
+            <span class="tag">Endpoints</span>
+            <span class="mono" id="endpointCount">--</span>
+          </div>
+          <div class="discovery-meta" id="discoveryMeta"></div>
+          <div class="terminal endpoint-list" id="endpointList"></div>
+        </article>
+      </section>
     </main>
 
     <template id="findingTemplate">

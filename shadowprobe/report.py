@@ -13,6 +13,53 @@ def _md_escape(text: str) -> str:
     return text.replace("|", "\\|")
 
 
+TAG_LABEL = {"open-redirect": "open redirect", "ssrf": "SSRF", "xss-reflected": "reflejado (XSS)"}
+
+
+def _discovery_md(d: dict) -> list[str]:
+    out = ["### Descubrimiento", ""]
+    out.append(
+        f"- Páginas crawleadas: {d['pages_crawled']} · endpoints: {len(d['endpoints'])} · "
+        f"parámetros: {len(d['parameters'])} · requests: {d['requests_sent']}"
+    )
+    robots = d.get("robots") or {}
+    if robots.get("disallow") is not None:
+        out.append(f"- robots.txt: {len(robots.get('disallow', []))} rutas Disallow")
+    sec = d.get("security_txt") or {}
+    if sec.get("found"):
+        policy = ", ".join(sec.get("fields", {}).get("policy", [])) or "sin Policy"
+        out.append(f"- security.txt: `{sec['url']}` ({policy})")
+    else:
+        out.append("- security.txt: no encontrado")
+    if d.get("js_files"):
+        out.append(f"- JS analizados: {len(d['js_files'])}")
+    if d.get("out_of_scope_hosts"):
+        out.append(
+            "- Hosts vistos fuera de alcance (no se tocaron): "
+            + ", ".join(f"`{h}`" for h in d["out_of_scope_hosts"][:20])
+        )
+    out.append("")
+
+    tagged = [p for p in d["parameters"] if p["tags"]]
+    if tagged:
+        out += ["#### Parámetros interesantes", "", "| Parámetro | Candidato a | Dónde |", "|---|---|---|"]
+        for p in tagged[:50]:
+            where = (p["occurrences"] or p["reflections"] or [{"url": "-"}])[0]["url"]
+            tags = ", ".join(TAG_LABEL.get(t, t) for t in p["tags"])
+            out.append(f"| `{_md_escape(p['name'])}` | {tags} | `{_md_escape(where)}` |")
+        out.append("")
+    others = [p["name"] for p in d["parameters"] if not p["tags"]]
+    if others:
+        out += ["Otros parámetros: " + ", ".join(f"`{_md_escape(n)}`" for n in others[:60]), ""]
+
+    eps = d["endpoints"]
+    if eps:
+        out += ["<details><summary>Endpoints (" + str(len(eps)) + ")</summary>", "", "```"]
+        out += [f"{e['method']} {e['url']}  [{', '.join(e['sources'])}]" for e in eps[:300]]
+        out += ["```", "", "</details>", ""]
+    return out
+
+
 def to_markdown(reports: list[dict]) -> str:
     out: list[str] = ["# Reporte ShadowProbe", ""]
     out.append(
@@ -43,6 +90,9 @@ def to_markdown(reports: list[dict]) -> str:
                     f"| {_md_escape(t['name'])} | {t['version'] or '-'} | {', '.join(t['sources'])} |"
                 )
             out.append("")
+
+        if rep.get("discovery"):
+            out += _discovery_md(rep["discovery"])
 
         out += ["### Hallazgos", ""]
         if not rep["findings"]:

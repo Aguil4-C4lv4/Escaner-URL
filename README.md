@@ -35,6 +35,13 @@ pip install -r requirements.txt
    También podés pasar una lista con `-i urls.txt` y cabeceras extra con
    `-H "X-Bugcrowd-Research: tu_usuario"`.
 
+   Para sumar el descubrimiento (Fase 2), agregá `--discover`:
+
+   ```bash
+   python -m shadowprobe scan https://www.ejemplo.com --scope scope.txt --handle tu_usuario \
+     --discover --max-pages 25 --max-depth 2 --max-js 10 --json reporte.json
+   ```
+
 3. Abrí el visor: `python -m http.server` en la carpeta del repo, entrá a
    `http://localhost:8000` y arrastrá `reporte.json`. El botón "Ver reporte de ejemplo"
    carga `examples/sample-report.json`.
@@ -46,8 +53,13 @@ pip install -r requirements.txt
 - **Solo métodos seguros**: GET, HEAD y OPTIONS. Cualquier otro método se bloquea en el cliente.
 - **Rate limit**: 2 requests por segundo por defecto (`--rate`).
 - **User-Agent identificable**: `ShadowProbe/x.y (...) bugcrowd:<handle>`.
+- **Descubrimiento acotado** (`--discover`): presupuesto fijo de páginas, profundidad y JS; respeta
+  robots.txt al crawlear (las rutas prohibidas se listan, no se piden); no sigue enlaces que suenan a
+  acciones (logout, delete, unsubscribe...); nunca envía formularios; los endpoints sacados de JS se
+  listan pero no se piden; no manda payloads ni marcadores: la detección de reflejo usa solo los
+  valores que ya traían las URLs del sitio.
 
-## Qué revisa hoy (v0.2)
+## Qué revisa hoy (v0.3)
 
 | Área | Detalle |
 |---|---|
@@ -58,14 +70,33 @@ pip install -r requirements.txt
 | TLS | Versión negociada, validez y vencimiento del certificado, SAN, aceptación de TLS 1.0/1.1 |
 | Fingerprint | Servidor, CDN, lenguaje y framework/CMS con versión cuando se ve |
 
+Con `--discover` además:
+
+| Área | Detalle |
+|---|---|
+| robots.txt | Reglas Allow/Disallow y sitemaps declarados; marca rutas que suenan sensibles |
+| security.txt | `/.well-known/security.txt` (RFC 9116): Contact, Expires, Policy. Avisa si venció |
+| Sitemaps | `sitemap.xml` o los de robots.txt, con índices (hasta 3 archivos) |
+| Crawl | BFS liviano por enlaces, iframes, meta refresh y formularios, solo dentro del alcance |
+| JavaScript | Rutas y URLs dentro de los JS del sitio y de los scripts inline (al estilo LinkFinder) |
+| Parámetros | Junta parámetros de URLs, formularios y JS, y los clasifica |
+
+Clasificación de parámetros (son **pistas**, no hallazgos):
+
+- **open redirect**: nombres como `redirect`, `next`, `returnUrl`, `goto`, `dest`, `callback`, o un valor
+  que parece URL/ruta. Si el valor aparece en la cabecera `Location` de una redirección, se marca también.
+- **SSRF**: nombres como `url`, `uri`, `src`, `webhook`, `feed`, `proxy`, `image`, `file`, `callback`.
+- **reflejado (XSS)**: el valor que ya traía la URL aparece tal cual en la respuesta; se indica si está
+  en HTML, en un atributo o dentro de un `<script>`.
+
+El visor web muestra todo esto en el panel *Discovery*, con filtros por tipo.
+
 Cada hallazgo trae categoría **VRT sugerida** de Bugcrowd y un indicador de si suele ser
 **reportable por sí solo**. La mayoría de los hallazgos pasivos no lo son: sirven como pista o
 para subir el impacto de otro bug (por ejemplo, una CSP con `unsafe-inline` + un XSS).
 
 ## Próximas fases
 
-- Descubrimiento: crawl liviano dentro del alcance, robots/sitemap/security.txt, endpoints en JS
-  y clasificación de parámetros candidatos a SSRF, open redirect y XSS.
 - Chequeos activos de bajo impacto: reflejo con marcador inofensivo, open redirect, CORS,
   archivos expuestos y SSRF solo contra un endpoint OOB propio.
 
