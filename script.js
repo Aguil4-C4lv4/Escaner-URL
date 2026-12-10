@@ -1,5 +1,7 @@
-const form = document.getElementById("scanForm");
-const urlInput = document.getElementById("urlInput");
+const reportInput = document.getElementById("reportInput");
+const dropZone = document.getElementById("dropZone");
+const targetSelect = document.getElementById("targetSelect");
+const loadSample = document.getElementById("loadSample");
 const progressFill = document.getElementById("progressFill");
 const scanStage = document.getElementById("scanStage");
 const scanPercent = document.getElementById("scanPercent");
@@ -10,118 +12,19 @@ const scoreRing = document.getElementById("scoreRing");
 const scoreValue = document.getElementById("scoreValue");
 const template = document.getElementById("findingTemplate");
 const clock = document.getElementById("clock");
-const deepMode = document.getElementById("deepMode");
 
-const stageLabels = [
-  "Resolviendo superficie del objetivo",
-  "Enumerando headers y politicas",
-  "Inspeccionando postura TLS",
-  "Detectando stack visible",
-  "Correlacionando riesgos"
-];
-
-const presets = {
-  "vercel.com": {
-    score: 24,
-    goodHeaders: 5,
-    criticals: 0,
-    technologies: ["Next.js", "Vercel Edge", "HSTS", "CSP"],
-    findings: [
-      {
-        label: "headers",
-        title: "Cabeceras defensivas consistentes",
-        severity: "low",
-        description:
-          "La superficie publica expone una politica de transporte seguro y directivas de contenido maduras, lo que reduce ataques de downgrade y XSS basicos.",
-        meta: ["HSTS", "CSP", "X-Frame-Options", "Referrer-Policy"]
-      },
-      {
-        label: "tls",
-        title: "TLS robusto con riesgo bajo",
-        severity: "low",
-        description:
-          "El host sugiere una configuracion moderna con redireccion a HTTPS y soporte orientado a suites recientes. La exposicion observada es minima.",
-        meta: ["TLS moderno", "HTTPS enforced", "certificado valido"]
-      },
-      {
-        label: "stack",
-        title: "Tecnologias visibles bien contenidas",
-        severity: "medium",
-        description:
-          "Aunque el stack es identificable, la huella publica no revela versiones concretas ni componentes innecesarios. Conviene seguir evitando banners detallados.",
-        meta: ["Next.js", "Vercel", "Huella baja"]
-      }
-    ]
-  },
-  "github.com": {
-    score: 31,
-    goodHeaders: 4,
-    criticals: 0,
-    technologies: ["Rails", "GitHub CDN", "HSTS", "CSP"],
-    findings: [
-      {
-        label: "headers",
-        title: "Postura de navegacion endurecida",
-        severity: "low",
-        description:
-          "El objetivo muestra varias defensas web activas frente a framing, sniffing y contenido mixto, alineadas con una plataforma madura.",
-        meta: ["CSP", "nosniff", "HTTPS", "cookies seguras"]
-      },
-      {
-        label: "exposure",
-        title: "Enumeracion publica acotada",
-        severity: "medium",
-        description:
-          "Se detectan tecnologias de alto nivel, pero sin fugas obvias de configuracion. El riesgo residual se concentra mas en componentes de aplicacion que en borde.",
-        meta: ["CDN", "WAF", "Fingerprint parcial"]
-      }
-    ]
-  },
-  "owasp.org": {
-    score: 42,
-    goodHeaders: 3,
-    criticals: 1,
-    technologies: ["Cloudflare", "WordPress", "PHP"],
-    findings: [
-      {
-        label: "headers",
-        title: "Cobertura parcial de headers",
-        severity: "medium",
-        description:
-          "La proteccion visible es aceptable, pero faltan señales de una politica de contenido mas estricta o una postura uniforme entre recursos.",
-        meta: ["HSTS parcial", "CSP no consistente"]
-      },
-      {
-        label: "stack",
-        title: "Fingerprinting de stack relativamente sencillo",
-        severity: "high",
-        description:
-          "La huella publica permite inferir CMS y runtime con cierta claridad. Eso amplifica el valor de futuros fallos conocidos sobre plugins o extensiones.",
-        meta: ["WordPress", "PHP", "Superficie ampliada"]
-      }
-    ]
-  }
-};
-
-function normalizeUrl(value) {
-  try {
-    const url = new URL(value.startsWith("http") ? value : `https://${value}`);
-    return url;
-  } catch {
-    return null;
-  }
-}
+let loadedReports = [];
 
 function pushTerminal(text, tone = "") {
   const line = document.createElement("p");
   line.className = `terminal-line ${tone}`.trim();
   line.textContent = text;
-  terminalLog.prepend(line);
+  terminalLog.append(line);
 }
 
-function updateProgress(percent, label) {
+function setStatus(label, right = "--", percent = 0) {
   progressFill.style.width = `${percent}%`;
-  scanPercent.textContent = `${percent}%`;
+  scanPercent.textContent = right;
   scanStage.textContent = label;
 }
 
@@ -135,38 +38,52 @@ function scoreToColor(score) {
   return "#55ffb0";
 }
 
-function renderSummary(report) {
-  summaryList.innerHTML = "";
-
-  const items = [
-    ["Headers fuertes", report.goodHeaders],
-    ["Hallazgos criticos", report.criticals],
-    ["Tecnologias detectadas", report.technologies.length]
-  ];
-
+function renderSummary(items) {
+  summaryList.replaceChildren();
   items.forEach(([label, value]) => {
     const item = document.createElement("div");
     item.className = "summary-item";
-    item.innerHTML = `<span>${label}</span><strong>${value}</strong>`;
+    const name = document.createElement("span");
+    name.textContent = label;
+    const strong = document.createElement("strong");
+    strong.textContent = value;
+    item.append(name, strong);
     summaryList.appendChild(item);
   });
 }
 
-function renderFindings(report) {
-  findingsGrid.innerHTML = "";
+function renderFindings(findings) {
+  findingsGrid.replaceChildren();
+  if (!findings.length) {
+    const empty = document.createElement("p");
+    empty.className = "finding-description";
+    empty.textContent = "Sin observaciones para este objetivo.";
+    findingsGrid.appendChild(empty);
+    return;
+  }
 
-  report.findings.forEach((finding) => {
+  findings.forEach((finding) => {
     const node = template.content.firstElementChild.cloneNode(true);
-    node.querySelector(".finding-label").textContent = finding.label;
+    node.querySelector(".finding-label").textContent = finding.category;
     node.querySelector(".finding-title").textContent = finding.title;
     node.querySelector(".finding-description").textContent = finding.description;
+    node.querySelector(".finding-evidence").textContent = (finding.evidence || []).join("\n");
+    node.querySelector(".finding-recommendation").textContent = finding.recommendation
+      ? `Recomendacion: ${finding.recommendation}`
+      : "";
+    node.querySelector(".finding-note").textContent = finding.note || "";
 
     const severity = node.querySelector(".severity-badge");
     severity.textContent = finding.severity;
     severity.classList.add(`severity-${finding.severity}`);
 
     const meta = node.querySelector(".finding-meta");
-    finding.meta.forEach((entry) => {
+    const pills = [];
+    if (finding.vrt) {
+      pills.push(`VRT: ${finding.vrt}`);
+    }
+    pills.push(finding.reportable_alone ? "Reportable solo" : "Pista / encadenar");
+    pills.forEach((entry) => {
       const pill = document.createElement("span");
       pill.textContent = entry;
       meta.appendChild(pill);
@@ -176,121 +93,117 @@ function renderFindings(report) {
   });
 }
 
-function buildGenericReport(url, isDeep) {
-  const host = url.hostname.replace(/^www\./, "");
-  const labels = host.split(".");
-  const hostWeight = labels.join("").length;
-  const tldWeight = (labels.at(-1) || "").length;
-  const usesHttps = url.protocol === "https:";
-  const deepBonus = isDeep ? 8 : 0;
+function showReport(report) {
+  const summary = report.summary || {};
+  const score = Number(summary.risk_score) || 0;
+  const findings = Array.isArray(report.findings) ? report.findings : [];
+  const technologies = Array.isArray(report.technologies) ? report.technologies : [];
+  const response = report.response || {};
 
-  const score = Math.min(
-    89,
-    Math.max(
-      18,
-      22 +
-        (usesHttps ? -10 : 18) +
-        (hostWeight % 17) +
-        (tldWeight > 3 ? 6 : 2) +
-        deepBonus
-    )
+  scoreValue.textContent = score;
+  scoreRing.style.background = `radial-gradient(circle at center, rgba(4, 10, 22, 0.95) 48%, transparent 49%), conic-gradient(${scoreToColor(score)} ${score * 3.6}deg, rgba(255, 255, 255, 0.08) 0deg)`;
+
+  renderSummary([
+    ["Hallazgos", findings.length],
+    ["Reportables solos", summary.reportable_alone ?? 0],
+    ["Tecnologias detectadas", technologies.length]
+  ]);
+  renderFindings(findings);
+
+  terminalLog.replaceChildren();
+  pushTerminal(`[report] ${report.tool || "ShadowProbe"} ${report.version || ""} -> ${report.target}`);
+  if (response.status) {
+    pushTerminal(`[http] ${response.status} ${response.final_url}`, "dim");
+  }
+  (report.log || []).forEach((line) => {
+    const tone = line.startsWith("[error]") || line.startsWith("[scope]") ? "warn" : "dim";
+    pushTerminal(line, tone);
+  });
+  technologies.forEach((tech) => {
+    pushTerminal(`[tech] ${tech.name}${tech.version ? ` ${tech.version}` : ""} (${tech.sources.join(", ")})`, "dim");
+  });
+  if (report.tls) {
+    const tls = report.tls;
+    pushTerminal(
+      `[tls] ${tls.version || tls.error || "sin datos"}${tls.days_left !== undefined ? `, vence en ${tls.days_left} dias` : ""}`,
+      "dim"
+    );
+  }
+
+  const by = summary.by_severity || {};
+  setStatus(
+    `${report.target} | ${summary.requests_sent ?? "?"} requests`,
+    ["critical", "high", "medium", "low"].map((s) => `${s[0].toUpperCase()}:${by[s] || 0}`).join(" "),
+    100
   );
-
-  const technologies = [
-    "HTTP Server",
-    usesHttps ? "TLS endpoint" : "HTTP only",
-    host.includes("shop") ? "eCommerce stack" : "Frontend framework",
-    isDeep ? "DNS footprint" : "Surface fingerprint"
-  ];
-
-  const findings = [
-    {
-      label: "headers",
-      title: usesHttps
-        ? "Conviene verificar headers duros del borde"
-        : "Falta reforzar transporte seguro",
-      severity: usesHttps ? "medium" : "high",
-      description: usesHttps
-        ? "La URL usa HTTPS, pero una revision real deberia confirmar HSTS, CSP, X-Frame-Options y politicas de referrer de forma explicita."
-        : "El objetivo no declara HTTPS en la URL ingresada. Eso expone el trafico a intercepcion y elimina garantias minimas de transporte seguro.",
-      meta: usesHttps
-        ? ["Revisar HSTS", "Validar CSP", "Bloquear mixed content"]
-        : ["Sin HTTPS", "Riesgo MITM", "Redireccion obligatoria"]
-    },
-    {
-      label: "stack",
-      title: "La tecnologia visible requiere confirmacion backend",
-      severity: "medium",
-      description:
-        "Desde HTML puro podemos perfilar el objetivo, pero la enumeracion real de tecnologias, puertos y certificados necesita backend o funciones serverless para evitar limites del navegador.",
-      meta: ["Necesita API", "CORS limita checks", "Port scan server-side"]
-    },
-    {
-      label: "config",
-      title: "Base util para un escaneo real",
-      severity: score >= 55 ? "high" : "low",
-      description:
-        "La interfaz ya organiza riesgo, consola operativa y bloques de hallazgos. El siguiente paso natural es conectar endpoints que consulten headers, TLS y servicios expuestos.",
-      meta: ["Next.js API routes", "SSL/TLS parser", "Tech fingerprint"]
-    }
-  ];
-
-  return {
-    score,
-    goodHeaders: usesHttps ? 2 : 0,
-    criticals: usesHttps ? 0 : 1,
-    technologies,
-    findings
-  };
 }
 
-async function runScan(urlValue) {
-  const url = normalizeUrl(urlValue);
-  if (!url) {
-    pushTerminal("[error] URL invalida. Usa un formato como https://sitio.com", "alert");
+function loadReportData(data, sourceName) {
+  const reports = Array.isArray(data?.reports) ? data.reports : data?.target ? [data] : null;
+  if (!reports || !reports.length) {
+    terminalLog.replaceChildren();
+    pushTerminal(`[error] ${sourceName} no parece un reporte de ShadowProbe`, "alert");
     return;
   }
-
-  const deep = deepMode.checked;
-  const key = url.hostname.replace(/^www\./, "");
-  const report = presets[key] || buildGenericReport(url, deep);
-  const stages = deep ? stageLabels : stageLabels.slice(0, 3);
-
-  terminalLog.innerHTML = "";
-  findingsGrid.innerHTML = "";
-  scoreValue.textContent = "--";
-  renderSummary({ goodHeaders: "--", criticals: "--", technologies: [] });
-
-  pushTerminal(`[init] objetivo cargado -> ${url.href}`);
-  pushTerminal(
-    deep
-      ? "[mode] deep scan habilitado: se intensifica correlacion de superficie"
-      : "[mode] quick scan habilitado: enumeracion ligera",
-    "dim"
-  );
-
-  for (let index = 0; index < stages.length; index += 1) {
-    const percent = Math.round(((index + 1) / stages.length) * 100);
-    const stage = stages[index];
-    updateProgress(percent, stage);
-    pushTerminal(`[step ${index + 1}] ${stage}`);
-    await new Promise((resolve) => setTimeout(resolve, 650));
-  }
-
-  scoreValue.textContent = report.score;
-  scoreRing.style.background = `radial-gradient(circle at center, rgba(4, 10, 22, 0.95) 48%, transparent 49%), conic-gradient(${scoreToColor(report.score)} ${report.score * 3.6}deg, rgba(255, 255, 255, 0.08) 0deg)`;
-
-  renderSummary(report);
-  renderFindings(report);
-
-  pushTerminal(`[done] risk score calculado -> ${report.score}/100`, report.score > 55 ? "alert" : "dim");
-  pushTerminal(
-    report.criticals > 0
-      ? `[warn] se observaron ${report.criticals} hallazgos de atencion prioritaria`
-      : "[ok] no se detectaron hallazgos criticos en esta pasada",
-    report.criticals > 0 ? "warn" : "dim"
-  );
+  loadedReports = reports;
+  targetSelect.replaceChildren();
+  reports.forEach((report, index) => {
+    const option = document.createElement("option");
+    option.value = String(index);
+    option.textContent = report.target;
+    targetSelect.appendChild(option);
+  });
+  targetSelect.hidden = reports.length < 2;
+  showReport(reports[0]);
 }
+
+function readFile(file) {
+  if (!file) {
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      loadReportData(JSON.parse(reader.result), file.name);
+    } catch (error) {
+      terminalLog.replaceChildren();
+      pushTerminal(`[error] no se pudo leer ${file.name}: ${error.message}`, "alert");
+    }
+  };
+  reader.readAsText(file);
+}
+
+reportInput.addEventListener("change", () => readFile(reportInput.files[0]));
+
+["dragenter", "dragover"].forEach((type) =>
+  dropZone.addEventListener(type, (event) => {
+    event.preventDefault();
+    dropZone.classList.add("is-over");
+  })
+);
+["dragleave", "drop"].forEach((type) =>
+  dropZone.addEventListener(type, () => dropZone.classList.remove("is-over"))
+);
+dropZone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  readFile(event.dataTransfer.files[0]);
+});
+
+targetSelect.addEventListener("change", () => {
+  showReport(loadedReports[Number(targetSelect.value)]);
+});
+
+loadSample.addEventListener("click", async () => {
+  try {
+    const response = await fetch("./examples/sample-report.json");
+    loadReportData(await response.json(), "sample-report.json");
+  } catch (error) {
+    pushTerminal(
+      "[error] no se pudo cargar el ejemplo. Abri el visor con un servidor: python -m http.server",
+      "alert"
+    );
+  }
+});
 
 function updateClock() {
   const now = new Date();
@@ -343,19 +256,7 @@ function setupCanvas() {
   window.addEventListener("resize", resize);
 }
 
-document.querySelectorAll("[data-demo-url]").forEach((button) => {
-  button.addEventListener("click", () => {
-    urlInput.value = button.dataset.demoUrl;
-    urlInput.focus();
-  });
-});
-
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  runScan(urlInput.value);
-});
-
 updateClock();
 setInterval(updateClock, 1000);
 setupCanvas();
-runScan("https://vercel.com");
+pushTerminal("[idle] carga un reporte JSON generado por el CLI para verlo aca", "dim");

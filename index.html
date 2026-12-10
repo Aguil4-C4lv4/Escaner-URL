@@ -20,12 +20,12 @@
     <main class="app-shell">
       <section class="hero-card">
         <div class="hero-copy">
-          <p class="eyebrow">Interactive Security Surface Scanner</p>
+          <p class="eyebrow">Bug bounty surface scanner &middot; solo programas autorizados</p>
           <h1>ShadowProbe</h1>
           <p class="lead">
-            Inspecciona rapidamente headers HTTP, SSL/TLS, tecnologias visibles
-            y banderas de configuracion insegura desde una interfaz estilo
-            terminal ofensiva.
+            El motor en Python analiza cabeceras, CSP, cookies, TLS y tecnologias
+            respetando alcance y rate limit. Este visor abre el reporte JSON que
+            genera, para revisar hallazgos antes de escribir el informe.
           </p>
         </div>
 
@@ -43,52 +43,35 @@
       <section class="panel-grid">
         <article class="scanner-card">
           <div class="card-head">
-            <span class="tag">Target Input</span>
+            <span class="tag">Report Input</span>
             <span class="mono">Module 01</span>
           </div>
 
-          <form id="scanForm" class="scan-form">
-            <label class="field-label" for="urlInput">URL objetivo</label>
+          <div class="scan-form">
+            <label class="field-label" for="reportInput">Reporte JSON generado por el CLI</label>
             <div class="input-shell">
-              <span class="prompt">root@shadowprobe:~$</span>
-              <input
-                id="urlInput"
-                name="url"
-                type="url"
-                placeholder="https://ejemplo.com"
-                autocomplete="off"
-                required
-              />
+              <span class="prompt">$</span>
+              <code class="mono cmd-hint">python -m shadowprobe scan https://objetivo --scope scope.txt --json reporte.json</code>
             </div>
 
-            <div class="quick-actions">
-              <button type="button" class="ghost-btn" data-demo-url="https://vercel.com">
-                vercel.com
-              </button>
-              <button type="button" class="ghost-btn" data-demo-url="https://github.com">
-                github.com
-              </button>
-              <button type="button" class="ghost-btn" data-demo-url="https://owasp.org">
-                owasp.org
-              </button>
+            <div id="dropZone" class="drop-zone">
+              <p>Arrastrá el <strong>reporte.json</strong> acá o elegilo:</p>
+              <input id="reportInput" type="file" accept="application/json,.json" />
             </div>
 
             <div class="control-row">
-              <label class="switch">
-                <input type="checkbox" id="deepMode" checked />
-                <span>Modo profundo</span>
-              </label>
-              <button type="submit" class="scan-btn">Iniciar analisis</button>
+              <select id="targetSelect" class="target-select" aria-label="Objetivo" hidden></select>
+              <button type="button" class="ghost-btn" id="loadSample">Ver reporte de ejemplo</button>
             </div>
-          </form>
+          </div>
 
           <div class="progress-wrap">
             <div class="progress-bar">
               <span id="progressFill"></span>
             </div>
             <div class="progress-meta">
-              <span id="scanStage">Esperando objetivo...</span>
-              <span class="mono" id="scanPercent">0%</span>
+              <span id="scanStage">Esperando reporte...</span>
+              <span class="mono" id="scanPercent">--</span>
             </div>
           </div>
         </article>
@@ -102,17 +85,17 @@
           <div class="score-ring" id="scoreRing">
             <div class="score-core">
               <span id="scoreValue">--</span>
-              <small>Risk Score</small>
+              <small>Riesgo orientativo</small>
             </div>
           </div>
 
           <div class="summary-list" id="summaryList">
             <div class="summary-item">
-              <span>Headers fuertes</span>
+              <span>Hallazgos</span>
               <strong>--</strong>
             </div>
             <div class="summary-item">
-              <span>Hallazgos criticos</span>
+              <span>Reportables solos</span>
               <strong>--</strong>
             </div>
             <div class="summary-item">
@@ -154,6 +137,9 @@
           <span class="severity-badge"></span>
         </div>
         <p class="finding-description"></p>
+        <pre class="finding-evidence"></pre>
+        <p class="finding-recommendation"></p>
+        <p class="finding-note"></p>
         <div class="finding-meta"></div>
       </section>
     </template>
