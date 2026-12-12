@@ -4,11 +4,65 @@
       "tool": "ShadowProbe",
       "version": "0.2.0",
       "target": "http://app.ejemplo.com/",
-      "started_at": "2026-12-10T16:44:23.721869+00:00",
-      "finished_at": "2026-12-10T16:44:23.724921+00:00",
+      "started_at": "2026-12-12T02:56:41.543001+00:00",
+      "finished_at": "2026-12-12T02:56:41.546052+00:00",
       "response": {
         "final_url": "https://app.ejemplo.com/",
         "status": 200,
+        "http_version": "HTTP/1.1",
+        "security_headers": [
+          {
+            "name": "Strict-Transport-Security",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Content-Security-Policy",
+            "present": true,
+            "value": "script-src 'self' 'unsafe-inline' https:"
+          },
+          {
+            "name": "X-Frame-Options",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "X-Content-Type-Options",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Referrer-Policy",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Permissions-Policy",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Cross-Origin-Opener-Policy",
+            "present": false,
+            "value": null
+          }
+        ],
+        "cookies": [
+          {
+            "name": "PHPSESSID",
+            "secure": false,
+            "httponly": false,
+            "samesite": null,
+            "raw": "PHPSESSID=abc123; path=/"
+          },
+          {
+            "name": "lang",
+            "secure": true,
+            "httponly": false,
+            "samesite": "Lax",
+            "raw": "lang=es; Path=/; Secure; SameSite=Lax"
+          }
+        ],
         "headers": {
           "content-type": "text/html; charset=utf-8",
           "server": "Apache/2.4.49 (Unix)",
@@ -106,7 +160,7 @@
           "recommendation": "Restringir a orígenes concretos o usar nonces con 'strict-dynamic'.",
           "vrt": "Server Security Misconfiguration > Content Security Policy",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "cookie-flags-PHPSESSID",
@@ -132,7 +186,7 @@
           "recommendation": "Strict-Transport-Security: max-age=31536000; includeSubDomains",
           "vrt": "Server Security Misconfiguration > Lack of Security Headers > Strict-Transport-Security",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "csp-no-object-src",
@@ -146,7 +200,7 @@
           "recommendation": "Agregar object-src 'none'.",
           "vrt": "Server Security Misconfiguration > Content Security Policy",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "csp-no-base-uri",
@@ -160,7 +214,7 @@
           "recommendation": "Agregar base-uri 'none' o 'self'.",
           "vrt": "Server Security Misconfiguration > Content Security Policy",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "clickjacking-unprotected",
@@ -184,7 +238,7 @@
           "recommendation": "X-Content-Type-Options: nosniff",
           "vrt": "Server Security Misconfiguration > Lack of Security Headers > X-Content-Type-Options",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "referrer-policy-missing",
@@ -196,7 +250,7 @@
           "recommendation": "Referrer-Policy: strict-origin-when-cross-origin (o no-referrer).",
           "vrt": "Server Security Misconfiguration > Lack of Security Headers > Referrer-Policy",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "disclosure-server",
@@ -210,7 +264,7 @@
           "recommendation": "Ocultar banners y versiones en las cabeceras.",
           "vrt": "Server Security Misconfiguration > Fingerprinting/Banner Disclosure",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "disclosure-x-powered-by",
@@ -224,7 +278,7 @@
           "recommendation": "Ocultar banners y versiones en las cabeceras.",
           "vrt": "Server Security Misconfiguration > Fingerprinting/Banner Disclosure",
           "reportable_alone": false,
-          "note": "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
         },
         {
           "id": "cookie-flags-lang",
@@ -267,11 +321,50 @@
       "tool": "ShadowProbe",
       "version": "0.2.0",
       "target": "https://www.ejemplo.com/",
-      "started_at": "2026-12-10T16:44:23.724989+00:00",
-      "finished_at": "2026-12-10T16:44:23.725542+00:00",
+      "started_at": "2026-12-12T02:56:41.546133+00:00",
+      "finished_at": "2026-12-12T02:56:41.546637+00:00",
       "response": {
         "final_url": "https://www.ejemplo.com/",
         "status": 200,
+        "http_version": "HTTP/1.1",
+        "security_headers": [
+          {
+            "name": "Strict-Transport-Security",
+            "present": true,
+            "value": "max-age=63072000; includeSubDomains"
+          },
+          {
+            "name": "Content-Security-Policy",
+            "present": true,
+            "value": "default-src 'self'; script-src 'nonce-r4nd' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+          },
+          {
+            "name": "X-Frame-Options",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "X-Content-Type-Options",
+            "present": true,
+            "value": "nosniff"
+          },
+          {
+            "name": "Referrer-Policy",
+            "present": true,
+            "value": "no-referrer"
+          },
+          {
+            "name": "Permissions-Policy",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Cross-Origin-Opener-Policy",
+            "present": false,
+            "value": null
+          }
+        ],
+        "cookies": [],
         "headers": {
           "content-type": "text/html",
           "strict-transport-security": "max-age=63072000; includeSubDomains",

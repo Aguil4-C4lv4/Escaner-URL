@@ -234,3 +234,56 @@ def test_requests_sent_is_per_scan():
     scan_url(client, "http://www.ejemplo.com/", check_tls=False)
     second = scan_url(client, "https://www.ejemplo.com/", check_tls=False)
     assert second["summary"]["requests_sent"] == 1
+
+
+# ---------- visor HTML ----------
+
+def test_html_report_embeds_data_and_escapes_script_close(tmp_path):
+    client = make_client(lambda r: httpx.Response(
+        200, headers={"Content-Type": "text/html", "X-Evil": "</script><script>alert(1)</script>"}, text="hola"))
+    report = scan_url(client, "https://www.ejemplo.com/", check_tls=False)
+    from shadowprobe.report import to_html
+    html = to_html([report])
+    assert "</script><script>alert(1)" not in html
+    assert "\\u003c/script>" in html
+    start = html.index('id="datosReporte">') + len('id="datosReporte">')
+    data = json.loads(html[start:html.index("</script>", start)])
+    assert data["reports"][0]["response"]["headers"]["x-evil"].startswith("</script>")
+
+
+def test_viewer_never_uses_innerhtml():
+    from shadowprobe.report import VIEWER_TEMPLATE
+    assert "innerHTML" not in VIEWER_TEMPLATE.read_text(encoding="utf-8")
+
+
+def test_index_html_is_up_to_date():
+    from pathlib import Path
+    from shadowprobe.report import render_viewer
+    root = Path(__file__).resolve().parent.parent
+    sample = json.loads((root / "examples" / "sample-report.json").read_text(encoding="utf-8"))
+    assert (root / "index.html").read_text(encoding="utf-8") == render_viewer(sample=sample), (
+        "index.html desactualizado: corré python tools/build_index.py")
+
+
+def test_cli_writes_html(tmp_path, monkeypatch):
+    import shadowprobe.cli as cli
+    scope = tmp_path / "scope.txt"
+    scope.write_text("www.ejemplo.com\n")
+    out = tmp_path / "r.html"
+    real = cli.SafeClient
+
+    def fake_client(*a, **kw):
+        kw["transport"] = httpx.MockTransport(site)
+        kw["limiter"] = RateLimiter(1000)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(cli, "SafeClient", fake_client)
+    assert main(["scan", "https://www.ejemplo.com/", "--scope", str(scope), "--no-tls", "--html", str(out)]) == 0
+    assert "PHPSESSID" in out.read_text(encoding="utf-8")
+
+
+def test_scope_accepts_full_urls():
+    scope = Scope.from_lines(["http://www.ejemplo.com", "https://api.ejemplo.com:8443/v1", "!https://x.ejemplo.com/"])
+    assert scope.allows_url("http://www.ejemplo.com/login")
+    assert scope.allows_url("https://api.ejemplo.com/")
+    assert not scope.allows_url("https://ejemplo.com/")

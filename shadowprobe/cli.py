@@ -2,7 +2,7 @@
 
 Ejemplo:
     python -m shadowprobe scan https://www.ejemplo.com --scope scope.txt --handle tu_usuario \
-        --json reporte.json --md reporte.md
+        --html reporte.html --json reporte.json --md reporte.md
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 from . import __version__
 from .client import SafeClient
 from .discovery import DiscoveryOptions
-from .report import to_json, to_markdown
+from .report import to_html, to_json, to_markdown
 from .scanner import scan_url
 from .scope import Scope
 
@@ -61,6 +61,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scan.add_argument("--json", dest="json_out", help="Guardar reporte JSON (lo abre el visor web).")
     scan.add_argument("--md", dest="md_out", help="Guardar reporte Markdown.")
+    scan.add_argument(
+        "--html", dest="html_out",
+        help="Guardar el expediente HTML autocontenido (se abre con doble clic, sin servidor).",
+    )
     return parser
 
 
@@ -131,6 +135,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.json_out:
         Path(args.json_out).write_text(to_json(reports), encoding="utf-8")
         print(f"[out] JSON -> {args.json_out}", file=sys.stderr)
+    if args.html_out:
+        Path(args.html_out).write_text(to_html(reports), encoding="utf-8")
+        print(f"[out] HTML -> {args.html_out} (abrilo con el navegador)", file=sys.stderr)
     if args.md_out:
         Path(args.md_out).write_text(to_markdown(reports), encoding="utf-8")
         print(f"[out] Markdown -> {args.md_out}", file=sys.stderr)

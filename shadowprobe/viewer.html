@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShadowProbe | Expediente de reconocimiento</title>
+<style>
+:root {
+  --desk: #2b241b;
+  --manila: #cfa863;
+  --manila-dark: #a47f3c;
+  --paper: #f4e8d0;
+  --paper-deep: #e8d8b4;
+  --field: #fbf3df;
+  --ink: #2a2318;
+  --ink-soft: #5c4e39;
+  --rule: #b9a47c;
+  --stamp: #a41e1e;
+  --ok: #2c5c2c;
+  --warn: #8a5a00;
+  --f-type: "Courier New", Courier, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--f-type);
+  font-size: 15px;
+  line-height: 1.55;
+  padding: 34px 16px 48px;
+}
+.folder {
+  max-width: 980px; margin: 0 auto; position: relative;
+  background: repeating-linear-gradient(92deg, transparent 0 7px, rgba(90,60,10,.05) 7px 8px), linear-gradient(180deg, var(--manila), var(--manila-dark));
+  border: 1px solid #7d5f27; border-radius: 3px 14px 3px 3px;
+  padding: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.55);
+}
+.tab {
+  position: absolute; top: -22px; left: 22px; height: 22px;
+  background: var(--manila); border: 1px solid #7d5f27; border-bottom: 0; border-radius: 8px 8px 0 0;
+  padding: 3px 16px 0; font-size: 12px; font-weight: bold; letter-spacing: .12em; color: #4d3a14;
+}
+.paper {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(150,110,50,.14), transparent 45%),
+    radial-gradient(ellipse at 90% 96%, rgba(120,85,35,.18), transparent 50%),
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(120,95,50,.035) 3px 4px),
+    var(--paper);
+  border: 1px solid var(--rule);
+  padding: 30px clamp(16px, 5vw, 44px) 26px;
+  box-shadow: inset 0 0 60px rgba(125,90,35,.22);
+  position: relative;
+}
+header { position: relative; border-bottom: 3px double var(--ink); padding-bottom: 14px; margin-bottom: 22px; padding-right: 150px; }
+.meta { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+h1 { font-size: clamp(22px, 4vw, 30px); line-height: 1.2; margin: 8px 0 6px; text-transform: uppercase; letter-spacing: .05em; }
+header p { margin: 0; max-width: 60ch; font-size: 14px; }
+.stamp {
+  position: absolute; top: -18px; right: -10px; width: 140px; height: 140px;
+  transform: rotate(8deg); opacity: .85; mix-blend-mode: multiply; color: var(--stamp);
+}
+h2 {
+  font-size: 15px; text-transform: uppercase; letter-spacing: .12em; margin: 30px 0 10px;
+  padding-bottom: 4px; border-bottom: 1px solid var(--ink);
+  display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+h2 small { font-size: 12px; letter-spacing: .06em; color: var(--ink-soft); font-weight: normal; }
+p { margin: 0 0 10px; }
+.ayuda { font-size: 13px; color: var(--ink-soft); }
+code, .mono { font-family: var(--f-type); background: var(--paper-deep); padding: 1px 5px; overflow-wrap: anywhere; }
+pre {
+  margin: 6px 0 10px; padding: 10px 12px; background: var(--field); border-left: 3px solid var(--ink);
+  font-family: var(--f-type); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.carga { display: grid; gap: 12px; }
+.drop {
+  border: 2px dashed var(--ink-soft); background: var(--field); padding: 18px; text-align: center;
+  display: grid; gap: 10px; justify-items: center;
+}
+.drop.over { border-color: var(--stamp); background: #fff6e3; }
+.acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, .boton {
+  font: inherit; font-weight: bold; text-transform: uppercase; letter-spacing: .1em; font-size: 13px;
+  padding: 8px 16px; cursor: pointer; border: 2px solid var(--ink); border-radius: 2px;
+  background: var(--ink); color: var(--paper);
+}
+button:hover, .boton:hover { background: #40362a; }
+button.sec, .boton.sec { background: transparent; color: var(--ink); }
+button.sec:hover, .boton.sec:hover { background: var(--paper-deep); }
+button.rojo { background: var(--stamp); border-color: var(--stamp); color: #fff; }
+input[type=file] { font: inherit; font-size: 13px; max-width: 100%; }
+select { font: inherit; background: var(--field); border: 0; border-bottom: 2px solid var(--ink); padding: 6px 8px; max-width: 100%; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
+.msg { font-size: 13.5px; }
+.msg.error { color: var(--stamp); font-weight: bold; }
+.ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.dato { border: 1px solid var(--rule); background: rgba(251,243,223,.7); padding: 8px 10px; min-width: 0; }
+.dato span { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-soft); }
+.dato strong { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.conteo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px dotted var(--ink-soft); overflow-wrap: anywhere; }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; border-bottom: 2px solid var(--ink); }
+td.nombre { white-space: nowrap; font-weight: bold; }
+.si { color: var(--ok); font-weight: bold; white-space: nowrap; }
+.no { color: var(--stamp); font-weight: bold; white-space: nowrap; }
+.sev {
+  display: inline-block; font-size: 11.5px; font-weight: bold; letter-spacing: .12em; text-transform: uppercase;
+  padding: 1px 8px; border: 2px solid currentColor; transform: rotate(-2deg);
+}
+.sev-critical, .sev-high { color: var(--stamp); }
+.sev-medium { color: var(--warn); }
+.sev-low { color: #3d4f7a; }
+.sev-info { color: var(--ink-soft); }
+.hallazgo { border: 1px solid var(--rule); background: rgba(251,243,223,.75); padding: 12px 14px; margin-bottom: 12px; }
+.hallazgo h3 { margin: 6px 0 6px; font-size: 15px; }
+.hallazgo .cat { font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-soft); margin-left: 8px; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.etiquetas span { font-size: 12px; border: 1px solid var(--ink-soft); padding: 1px 6px; }
+.etiquetas .reportable { border-color: var(--ok); color: var(--ok); font-weight: bold; }
+.nota { border-left: 3px solid var(--stamp); padding-left: 8px; font-size: 13px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.filtros button { font-size: 11.5px; padding: 4px 10px; }
+.filtros button[aria-pressed=false] { background: transparent; color: var(--ink); }
+.bitacora { max-height: 260px; overflow: auto; }
+.aviso { border: 2px solid var(--stamp); padding: 10px 12px; background: #fff3e6; font-size: 13.5px; }
+details summary { cursor: pointer; font-weight: bold; }
+.marca { display: inline-block; font-size: 11.5px; font-weight: bold; letter-spacing: .08em; text-transform: uppercase; padding: 0 6px; margin: 0 4px 4px 0; border: 2px solid currentColor; }
+.marca-open-redirect { color: var(--warn); }
+.marca-ssrf { color: #3d4f7a; }
+.marca-xss-reflected { color: var(--stamp); }
+.razon { display: block; font-size: 12px; color: var(--ink-soft); }
+.donde { display: block; font-size: 12.5px; }
+.lista-endpoints { max-height: 320px; overflow: auto; }
+footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+@media (max-width: 620px) {
+  header { padding-right: 0; display: flex; flex-direction: column; }
+  .stamp { position: static; align-self: flex-end; order: -1; width: 100px; height: 100px; }
+}
+@media print {
+  body { background: #fff; padding: 0; }
+  .folder { box-shadow: none; border: 0; padding: 0; background: none; }
+  .tab, .carga, .filtros, .no-print { display: none !important; }
+  .paper { box-shadow: none; }
+  .hallazgo { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="folder">
+<div class="tab">PROPIEDAD DE AGUILACALVA</div>
+<div class="paper">
+  <header>
+    <svg class="stamp" viewBox="0 0 200 200" role="img" aria-label="Sello Aguilacalva, CVP-Red-Unit, Top Secret">
+      <defs>
+        <path id="arcoArriba" d="M 30 100 A 70 70 0 0 1 170 100"/>
+        <path id="arcoAbajo" d="M 22 100 A 78 78 0 0 0 178 100"/>
+      </defs>
+      <g fill="none" stroke="currentColor">
+        <circle cx="100" cy="100" r="94" stroke-width="5"/>
+        <circle cx="100" cy="100" r="84" stroke-width="2"/>
+        <circle cx="100" cy="100" r="50" stroke-width="2"/>
+      </g>
+      <g fill="currentColor" font-family="Courier New, monospace" font-weight="bold">
+        <text font-size="19" letter-spacing="3"><textPath href="#arcoArriba" startOffset="50%" text-anchor="middle">AGUILACALVA</textPath></text>
+        <text font-size="15" letter-spacing="3"><textPath href="#arcoAbajo" startOffset="50%" text-anchor="middle">CVP-RED-UNIT</textPath></text>
+        <text x="100" y="96" font-size="17" text-anchor="middle" letter-spacing="1">TOP</text>
+        <text x="100" y="116" font-size="17" text-anchor="middle" letter-spacing="1">SECRET</text>
+        <text x="24" y="104" font-size="14">&#9733;</text>
+        <text x="164" y="104" font-size="14">&#9733;</text>
+      </g>
+    </svg>
+    <div class="meta">CVP-Red-Unit · Expediente de reconocimiento</div>
+    <h1>ShadowProbe</h1>
+    <p>Informe del escáner pasivo: respuesta HTTP, cabeceras de seguridad, cookies, TLS, tecnologías, descubrimiento de superficie y hallazgos. Solo para activos dentro del alcance de un programa autorizado.</p>
+  </header>
+
+  <section class="carga" id="carga">
+    <h2>Carga del informe <small>reporte.json del CLI</small></h2>
+    <p class="ayuda">El navegador no puede escanear otros sitios (lo bloquea CORS), por eso el análisis lo hace el CLI y esta página lo muestra. Corré:</p>
+    <pre>python -m shadowprobe scan https://objetivo.dentro.del.alcance --scope scope.txt --handle tu_usuario --discover --html reporte.html --json reporte.json</pre>
+    <p class="ayuda">Con <code>--html</code> ya tenés un archivo que se abre solo con doble clic. Si tenés el JSON, cargalo acá:</p>
+    <div class="drop" id="drop">
+      <span>Arrastrá el <strong>reporte.json</strong> a este recuadro</span>
+      <input type="file" id="archivo" accept=".json,application/json">
+    </div>
+    <div class="acciones">
+      <button type="button" class="sec" id="btnEjemplo">Ver expediente de ejemplo</button>
+      <span class="msg" id="msgCarga" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <div id="informe" hidden>
+    <div class="acciones no-print" id="barraObjetivo" style="margin-top:18px">
+      <label for="selObjetivo" class="meta">Objetivo</label>
+      <select id="selObjetivo"></select>
+      <button type="button" class="rojo" id="btnImprimir">Imprimir / PDF</button>
+    </div>
+
+    <h2>I. Resumen <small id="fecha"></small></h2>
+    <div class="ficha" id="ficha"></div>
+    <div class="conteo" id="conteo"></div>
+    <p class="ayuda" style="margin-top:8px">El puntaje es orientativo: suma pesos por severidad. Lo que decide si algo se paga es el impacto que puedas demostrar.</p>
+
+    <h2>II. Respuesta HTTP</h2>
+    <div id="respuesta"></div>
+
+    <h2>III. Cabeceras de seguridad</h2>
+    <table id="tablaCabeceras"><thead><tr><th>Cabecera</th><th>Estado</th><th>Valor</th></tr></thead><tbody></tbody></table>
+    <details style="margin-top:10px">
+      <summary>Todas las cabeceras de la respuesta</summary>
+      <table id="tablaTodas"><thead><tr><th>Nombre</th><th>Valor</th></tr></thead><tbody></tbody></table>
+    </details>
+
+    <h2>IV. Cookies</h2>
+    <div id="cookies"></div>
+
+    <h2>V. TLS</h2>
+    <div id="tls"></div>
+
+    <h2>VI. Tecnologías detectadas</h2>
+    <div id="tecnologias"></div>
+
+    <h2>VII. Hallazgos <small id="hallazgosTotal"></small></h2>
+    <div class="filtros" id="filtros"></div>
+    <div id="hallazgos"></div>
+
+    <h2>VIII. Descubrimiento <small id="descResumen"></small></h2>
+    <div id="descubrimiento"></div>
+
+    <h2>IX. Bitácora del escaneo</h2>
+    <pre class="bitacora" id="bitacora"></pre>
+  </div>
+
+  <footer>Documento generado por ShadowProbe · Verificar cada hallazgo a mano antes de reportar</footer>
+</div>
+</div>
+
+<!-- El CLI reemplaza el contenido de este bloque con el reporte (--html). -->
+<script type="application/json" id="datosReporte">null</script>
+<script type="application/json" id="datosEjemplo">null</script>
+<script>
+(function () {
+  "use strict";
+  var SEVERIDADES = ["critical", "high", "medium", "low", "info"];
+  var NOMBRES_SEV = { critical: "Crítica", high: "Alta", medium: "Media", low: "Baja", info: "Info" };
+  var reportes = [];
+  var filtroSev = {};
+  var filtroParam = "interesantes";
+  var MARCAS = { "open-redirect": "Open redirect", ssrf: "SSRF", "xss-reflected": "Reflejado (XSS)" };
+  var FILTROS_PARAM = [["interesantes", "Interesantes"], ["open-redirect", "Open redirect"], ["ssrf", "SSRF"], ["xss-reflected", "Reflejados"], ["todos", "Todos"]];
+
+  function $(id) { return document.getElementById(id); }
+  // Todo el contenido del reporte viene del sitio escaneado: se escribe solo con textContent.
+  function el(tag, attrs, hijos) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === "text") { n.textContent = attrs[k]; }
+        else if (k === "class") { n.className = attrs[k]; }
+        else { n.setAttribute(k, attrs[k]); }
+      });
+    }
+    (hijos || []).forEach(function (h) { if (h) { n.appendChild(h); } });
+    return n;
+  }
+  function vacio(nodo) { while (nodo.firstChild) { nodo.removeChild(nodo.firstChild); } }
+  function texto(t, clase) { return el("p", { text: t, "class": clase || "ayuda" }); }
+  function dato(etiqueta, valor) {
+    return el("div", { "class": "dato" }, [el("span", { text: etiqueta }), el("strong", { text: String(valor) })]);
+  }
+  function fila(celdas) {
+    return el("tr", null, celdas.map(function (c) {
+      if (c instanceof Node) { return el("td", null, [c]); }
+      return el("td", { text: c == null ? "" : String(c) });
+    }));
+  }
+  function siNo(valor) { return el("span", { "class": valor ? "si" : "no", text: valor ? "✔ Sí" : "✘ No" }); }
+  function fechaLocal(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? (iso || "") : d.toLocaleString("es-AR");
+  }
+
+  function mostrarMensaje(t, error) {
+    var m = $("msgCarga");
+    m.textContent = t;
+    m.className = "msg" + (error ? " error" : "");
+  }
+
+  function cargar(datos, origen) {
+    var lista = datos && Array.isArray(datos.reports) ? datos.reports : (datos && datos.target ? [datos] : null);
+    if (!lista || !lista.length) {
+      mostrarMensaje(origen + " no parece un reporte de ShadowProbe (falta 'reports').", true);
+      return;
+    }
+    reportes = lista;
+    var sel = $("selObjetivo");
+    vacio(sel);
+    lista.forEach(function (r, i) { sel.appendChild(el("option", { value: String(i), text: r.target })); });
+    sel.disabled = lista.length < 2;
+    mostrarMensaje("Cargado: " + origen + " (" + lista.length + " objetivo" + (lista.length > 1 ? "s" : "") + ").");
+    $("informe").hidden = false;
+    mostrar(lista[0]);
+  }
+
+  function mostrar(r) {
+    var resumen = r.summary || {};
+    var resp = r.response || {};
+    var hallazgos = Array.isArray(r.findings) ? r.findings : [];
+    var tecnos = Array.isArray(r.technologies) ? r.technologies : [];
+    var porSev = resumen.by_severity || {};
+
+    $("fecha").textContent = fechaLocal(r.started_at);
+
+    var ficha = $("ficha"); vacio(ficha);
+    ficha.appendChild(dato("Objetivo", r.target));
+    ficha.appendChild(dato("URL final", resp.final_url || "sin respuesta"));
+    ficha.appendChild(dato("Estado HTTP", resp.status || "—"));
+    ficha.appendChild(dato("Riesgo orientativo", (resumen.risk_score || 0) + "/100"));
+    ficha.appendChild(dato("Requests enviados", resumen.requests_sent == null ? "—" : resumen.requests_sent));
+    ficha.appendChild(dato("Reportables solos", resumen.reportable_alone || 0));
+
+    var conteo = $("conteo"); vacio(conteo);
+    SEVERIDADES.forEach(function (s) {
+      conteo.appendChild(el("span", { "class": "sev sev-" + s, text: NOMBRES_SEV[s] + ": " + (porSev[s] || 0) }));
+    });
+
+    // Respuesta
+    var cont = $("respuesta"); vacio(cont);
+    if (!resp.final_url) {
+      cont.appendChild(el("div", { "class": "aviso", text: "No hubo respuesta del objetivo. Revisá la bitácora (sección IX): suele ser un error de conexión, DNS o un bloqueo." }));
+    } else {
+      var cadena = Array.isArray(resp.redirect_chain) ? resp.redirect_chain : [];
+      var tablaR = el("table", null, [el("thead", null, [el("tr", null, [el("th", { text: "Paso" }), el("th", { text: "Estado" }), el("th", { text: "URL" }), el("th", { text: "Redirige a" })])])]);
+      var tb = el("tbody");
+      cadena.forEach(function (h, i) { tb.appendChild(fila([i + 1, h.status, h.url, h.location || "—"])); });
+      tablaR.appendChild(tb);
+      cont.appendChild(tablaR);
+      if (resp.redirect_blocked_out_of_scope) {
+        cont.appendChild(el("p", { "class": "nota", text: "Redirección fuera de alcance NO seguida: " + resp.redirect_blocked_out_of_scope }));
+      }
+      if (resp.http_version) { cont.appendChild(texto("Protocolo: " + resp.http_version)); }
+    }
+
+    // Cabeceras de seguridad
+    var tbody = $("tablaCabeceras").tBodies[0]; vacio(tbody);
+    var sec = Array.isArray(resp.security_headers) ? resp.security_headers : [];
+    if (!sec.length && resp.headers) {
+      ["Strict-Transport-Security", "Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"].forEach(function (h) {
+        var v = buscarCabecera(resp.headers, h);
+        sec.push({ name: h, present: v != null, value: v });
+      });
+    }
+    if (!sec.length) { tbody.appendChild(fila(["—", "—", "Sin datos"])); }
+    sec.forEach(function (h) { tbody.appendChild(fila([h.name, siNo(h.present), h.value || "—"])); });
+    var todas = $("tablaTodas").tBodies[0]; vacio(todas);
+    Object.keys(resp.headers || {}).forEach(function (k) { todas.appendChild(fila([k, resp.headers[k]])); });
+
+    // Cookies
+    var cc = $("cookies"); vacio(cc);
+    var cookies = Array.isArray(resp.cookies) ? resp.cookies : [];
+    if (!cookies.length) {
+      cc.appendChild(texto("La respuesta no setea cookies."));
+    } else {
+      var tc = el("table", null, [el("thead", null, [el("tr", null, ["Nombre", "Secure", "HttpOnly", "SameSite"].map(function (t) { return el("th", { text: t }); }))])]);
+      var tcb = el("tbody");
+      cookies.forEach(function (c) { tcb.appendChild(fila([c.name, siNo(c.secure), siNo(c.httponly), c.samesite || "— (no definido)"])); });
+      tc.appendChild(tcb);
+      cc.appendChild(tc);
+    }
+
+    // TLS
+    var tl = $("tls"); vacio(tl);
+    var t = r.tls;
+    if (!t) {
+      tl.appendChild(texto("Sin inspección TLS (sitio por HTTP o se usó --no-tls)."));
+    } else if (t.error && !t.version) {
+      tl.appendChild(el("div", { "class": "aviso", text: "No se pudo inspeccionar TLS: " + t.error }));
+    } else {
+      var ft = el("div", { "class": "ficha" });
+      ft.appendChild(dato("Versión", t.version || "—"));
+      ft.appendChild(dato("Cifrado", t.cipher || "—"));
+      ft.appendChild(dato("Certificado válido", t.verified ? "Sí" : "No"));
+      ft.appendChild(dato("Emisor", t.issuer || "—"));
+      ft.appendChild(dato("Vence en", t.days_left == null ? "—" : t.days_left + " días"));
+      var leg = t.legacy_protocols || {};
+      ft.appendChild(dato("TLS 1.0 / 1.1", Object.keys(leg).map(function (k) { return k + ": " + (leg[k] === true ? "acepta" : leg[k] === false ? "rechaza" : "no probado"); }).join(" · ") || "—"));
+      tl.appendChild(ft);
+      if (Array.isArray(t.san) && t.san.length) { tl.appendChild(texto("SAN: " + t.san.join(", "))); }
+    }
+
+    // Tecnologías
+    var tt = $("tecnologias"); vacio(tt);
+    if (!tecnos.length) {
+      tt.appendChild(texto("No se identificaron tecnologías."));
+    } else {
+      var tabT = el("table", null, [el("thead", null, [el("tr", null, ["Tecnología", "Versión", "Detectada en"].map(function (x) { return el("th", { text: x }); }))])]);
+      var tbT = el("tbody");
+      tecnos.forEach(function (x) { tbT.appendChild(fila([x.name, x.version || "—", (x.sources || []).join(", ")])); });
+      tabT.appendChild(tbT);
+      tt.appendChild(tabT);
+      tt.appendChild(texto("Con versión a la vista, buscá CVEs de esa versión exacta antes de reportar nada."));
+    }
+
+    // Hallazgos
+    $("hallazgosTotal").textContent = hallazgos.length + " en total";
+    SEVERIDADES.forEach(function (s) { if (!(s in filtroSev)) { filtroSev[s] = true; } });
+    var filtros = $("filtros"); vacio(filtros);
+    SEVERIDADES.forEach(function (s) {
+      var n = hallazgos.filter(function (h) { return h.severity === s; }).length;
+      var b = el("button", { type: "button", "aria-pressed": String(filtroSev[s]), text: NOMBRES_SEV[s] + " (" + n + ")" });
+      b.addEventListener("click", function () { filtroSev[s] = !filtroSev[s]; mostrar(r); });
+      filtros.appendChild(b);
+    });
+    var lista = $("hallazgos"); vacio(lista);
+    var visibles = hallazgos.filter(function (h) { return filtroSev[h.severity] !== false; });
+    if (!hallazgos.length) { lista.appendChild(texto("Sin observaciones para este objetivo.")); }
+    else if (!visibles.length) { lista.appendChild(texto("Todos los hallazgos están ocultos por el filtro.")); }
+    visibles.forEach(function (h) {
+      var caja = el("article", { "class": "hallazgo" });
+      caja.appendChild(el("div", null, [
+        el("span", { "class": "sev sev-" + h.severity, text: NOMBRES_SEV[h.severity] || h.severity }),
+        el("span", { "class": "cat", text: h.category || "" })
+      ]));
+      caja.appendChild(el("h3", { text: h.title }));
+      caja.appendChild(el("p", { text: h.description || "" }));
+      if (Array.isArray(h.evidence) && h.evidence.length) { caja.appendChild(el("pre", { text: h.evidence.join("\n") })); }
+      if (h.recommendation) { caja.appendChild(el("p", null, [el("strong", { text: "Recomendación: " }), document.createTextNode(h.recommendation)])); }
+      if (h.note) { caja.appendChild(el("p", { "class": "nota", text: h.note })); }
+      var et = el("div", { "class": "etiquetas" });
+      if (h.vrt) { et.appendChild(el("span", { text: "VRT: " + h.vrt })); }
+      et.appendChild(el("span", { "class": h.reportable_alone ? "reportable" : "", text: h.reportable_alone ? "Reportable solo" : "Pista / encadenar" }));
+      caja.appendChild(et);
+      lista.appendChild(caja);
+    });
+
+    mostrarDescubrimiento(r);
+    $("bitacora").textContent = (r.log || []).join("\n") || "Sin bitácora.";
+  }
+
+  function tabla(titulos, filas) {
+    var t = el("table", null, [el("thead", null, [el("tr", null, titulos.map(function (x) { return el("th", { text: x }); }))])]);
+    var b = el("tbody");
+    filas.forEach(function (f) { b.appendChild(f); });
+    t.appendChild(b);
+    return t;
+  }
+
+  function mostrarDescubrimiento(r) {
+    var cont = $("descubrimiento"); vacio(cont);
+    var d = r.discovery;
+    if (!d) {
+      $("descResumen").textContent = "";
+      cont.appendChild(texto("No se corrió el descubrimiento. Agregá --discover al comando para sumar crawl, robots.txt, sitemap, security.txt, endpoints en JS y clasificación de parámetros."));
+      return;
+    }
+    var params = Array.isArray(d.parameters) ? d.parameters : [];
+    var endpoints = Array.isArray(d.endpoints) ? d.endpoints : [];
+    $("descResumen").textContent = d.pages_crawled + " páginas · " + d.requests_sent + " requests";
+
+    var robots = d.robots || {};
+    var sec = d.security_txt || {};
+    var ficha = el("div", { "class": "ficha" });
+    ficha.appendChild(dato("Endpoints", endpoints.length));
+    ficha.appendChild(dato("Parámetros", params.length));
+    ficha.appendChild(dato("Interesantes", params.filter(function (p) { return (p.tags || []).length; }).length));
+    ficha.appendChild(dato("robots.txt", Array.isArray(robots.disallow) ? robots.disallow.length + " Disallow" : "no (" + (robots.status == null ? "sin respuesta" : robots.status) + ")"));
+    ficha.appendChild(dato("security.txt", sec.found ? (sec.expired ? "vencido" : "presente") : "no encontrado"));
+    ficha.appendChild(dato("Sitemaps / JS", (d.sitemaps || []).length + " / " + (d.js_files || []).length));
+    cont.appendChild(ficha);
+
+    var politicas = ((sec.fields || {}).policy) || [];
+    if (politicas.length) {
+      cont.appendChild(el("p", { "class": "nota", text: "Política publicada en security.txt (leela antes de probar): " + politicas.join(", ") }));
+    }
+    if ((d.out_of_scope_hosts || []).length) {
+      cont.appendChild(texto("Hosts vistos fuera de alcance (no se tocaron): " + d.out_of_scope_hosts.join(", ")));
+    }
+
+    cont.appendChild(el("h3", { text: "Parámetros" }));
+    cont.appendChild(texto("Son pistas para probar a mano, no hallazgos. Open redirect y SSRF salen del nombre o del valor del parámetro. Reflejado significa que el valor que ya traía la URL aparece tal cual en la respuesta. No se envió ningún payload."));
+    var filtros = el("div", { "class": "filtros" });
+    FILTROS_PARAM.forEach(function (f) {
+      var b = el("button", { type: "button", "aria-pressed": String(filtroParam === f[0]), text: f[1] });
+      b.addEventListener("click", function () { filtroParam = f[0]; mostrarDescubrimiento(r); });
+      filtros.appendChild(b);
+    });
+    cont.appendChild(filtros);
+    var visibles = params.filter(function (p) {
+      var tags = p.tags || [];
+      if (filtroParam === "todos") { return true; }
+      if (filtroParam === "interesantes") { return tags.length > 0; }
+      return tags.indexOf(filtroParam) !== -1;
+    });
+    if (!visibles.length) {
+      cont.appendChild(texto("Ningún parámetro para este filtro."));
+    } else {
+      cont.appendChild(tabla(["Parámetro", "Candidato a", "Dónde"], visibles.map(function (p) {
+        var marcas = el("td");
+        (p.tags || []).forEach(function (t) { marcas.appendChild(el("span", { "class": "marca marca-" + t, text: MARCAS[t] || t })); });
+        if (!(p.tags || []).length) { marcas.appendChild(document.createTextNode("—")); }
+        (p.reasons || []).slice(0, 2).forEach(function (x) { marcas.appendChild(el("span", { "class": "razon", text: x })); });
+        var donde = el("td");
+        var lugares = (p.reflections || []).map(function (x) { return x.url + " (" + x.context + ")"; })
+          .concat((p.occurrences || []).map(function (o) { return o.method + " " + o.url + " [" + o.source + "]"; }));
+        lugares.slice(0, 3).forEach(function (l) { donde.appendChild(el("span", { "class": "donde", text: l })); });
+        if ((p.total_occurrences || 0) > 3) { donde.appendChild(el("span", { "class": "razon", text: "+" + (p.total_occurrences - 3) + " más" })); }
+        return el("tr", null, [el("td", { "class": "nombre", text: p.name }), marcas, donde]);
+      })));
+    }
+
+    var det = el("details", { style: "margin-top:10px" });
+    det.appendChild(el("summary", { text: "Endpoints encontrados (" + endpoints.length + ")" }));
+    det.appendChild(texto("Fuentes: start/crawl (enlaces), sitemap, robots, form (formularios, nunca enviados), script, js (rutas dentro de JavaScript, no se pidieron). Sin estado HTTP = no se pidió."));
+    det.appendChild(el("pre", { "class": "lista-endpoints", text: endpoints.map(function (e) {
+      return e.method + (e.status ? " " + e.status : "") + " " + e.url + "  [" + (e.sources || []).join(", ") + "]";
+    }).join("\n") || "Ninguno." }));
+    cont.appendChild(det);
+
+    var salteados = d.skipped || {};
+    var lineas = [];
+    if ((salteados.robots || []).length) { lineas.push("Prohibidas por robots.txt (no pedidas): " + salteados.robots.length); }
+    if ((salteados.unsafe || []).length) { lineas.push("Parecen acciones como logout o delete (no pedidas): " + salteados.unsafe.length); }
+    if ((salteados.budget || []).length) { lineas.push("Fuera del presupuesto de páginas o JS: " + salteados.budget.length); }
+    if (lineas.length) { cont.appendChild(texto(lineas.join(" · "))); }
+  }
+
+  function buscarCabecera(headers, nombre) {
+    var clave = Object.keys(headers).filter(function (k) { return k.toLowerCase() === nombre.toLowerCase(); })[0];
+    return clave ? headers[clave] : null;
+  }
+
+  function leerArchivo(archivo) {
+    if (!archivo) { return; }
+    var lector = new FileReader();
+    lector.onload = function () {
+      try { cargar(JSON.parse(lector.result), archivo.name); }
+      catch (e) { mostrarMensaje("No se pudo leer " + archivo.name + ": " + e.message, true); }
+    };
+    lector.readAsText(archivo);
+  }
+
+  function leerIncrustado(id) {
+    try { return JSON.parse($(id).textContent); } catch (e) { return null; }
+  }
+
+  $("archivo").addEventListener("change", function () { leerArchivo(this.files[0]); });
+  var drop = $("drop");
+  ["dragenter", "dragover"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (t) { drop.addEventListener(t, function () { drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function (e) { e.preventDefault(); leerArchivo(e.dataTransfer.files[0]); });
+  $("selObjetivo").addEventListener("change", function () { mostrar(reportes[Number(this.value)]); });
+  $("btnImprimir").addEventListener("click", function () { window.print(); });
+
+  var ejemplo = leerIncrustado("datosEjemplo");
+  var btnEjemplo = $("btnEjemplo");
+  if (ejemplo) { btnEjemplo.addEventListener("click", function () { cargar(ejemplo, "ejemplo (datos ficticios)"); }); }
+  else { btnEjemplo.hidden = true; }
+
+  var incrustado = leerIncrustado("datosReporte");
+  if (incrustado) {
+    $("carga").hidden = true;
+    cargar(incrustado, "reporte incrustado");
+  }
+})();
+</script>
+</body>
+</html>

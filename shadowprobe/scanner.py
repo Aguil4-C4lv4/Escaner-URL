@@ -16,6 +16,16 @@ from .client import SafeClient
 from .discovery import DiscoveryOptions, run_discovery
 from .findings import Finding
 
+SECURITY_HEADERS = (
+    "Strict-Transport-Security",
+    "Content-Security-Policy",
+    "X-Frame-Options",
+    "X-Content-Type-Options",
+    "Referrer-Policy",
+    "Permissions-Policy",
+    "Cross-Origin-Opener-Policy",
+)
+
 SEVERITY_WEIGHT = {"critical": 40, "high": 25, "medium": 12, "low": 5, "info": 1}
 SEVERITY_ORDER = {s: i for i, s in enumerate(["critical", "high", "medium", "low", "info"])}
 
@@ -78,9 +88,25 @@ def scan_url(
         technologies = fingerprint(
             response.headers, [parse_set_cookie(c)[0] for c in set_cookies], body
         )
+        cookies = []
+        for raw in set_cookies:
+            name, attrs = parse_set_cookie(raw)
+            cookies.append({
+                "name": name,
+                "secure": "secure" in attrs,
+                "httponly": "httponly" in attrs,
+                "samesite": attrs.get("samesite") or None,
+                "raw": raw,
+            })
         response_info = {
             "final_url": final_url,
             "status": response.status_code,
+            "http_version": response.http_version,
+            "security_headers": [
+                {"name": h, "present": h in response.headers, "value": response.headers.get(h)}
+                for h in SECURITY_HEADERS
+            ],
+            "cookies": cookies,
             "headers": dict(response.headers),
             "redirect_chain": [hop.__dict__ for hop in result.chain],
             "redirect_blocked_out_of_scope": result.stopped_out_of_scope,
