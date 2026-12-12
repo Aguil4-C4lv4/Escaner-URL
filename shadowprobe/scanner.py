@@ -13,6 +13,7 @@ from .checks.fingerprint import fingerprint
 from .checks.headers import analyze_headers
 from .checks.tls import inspect_tls
 from .client import SafeClient
+from .discovery import DiscoveryOptions, run_discovery
 from .findings import Finding
 
 SECURITY_HEADERS = (
@@ -33,7 +34,13 @@ def risk_score(findings: list[Finding]) -> int:
     return min(100, sum(SEVERITY_WEIGHT[f.severity] for f in findings))
 
 
-def scan_url(client: SafeClient, url: str, check_tls: bool = True, tls_inspector=inspect_tls) -> dict:
+def scan_url(
+    client: SafeClient,
+    url: str,
+    check_tls: bool = True,
+    tls_inspector=inspect_tls,
+    discover: DiscoveryOptions | None = None,
+) -> dict:
     client.scope.require_url(url)
     started = datetime.now(timezone.utc)
     requests_before = client.request_count
@@ -42,6 +49,7 @@ def scan_url(client: SafeClient, url: str, check_tls: bool = True, tls_inspector
     technologies: list[dict] = []
     tls_info: dict | None = None
     response_info: dict = {}
+    discovery: dict | None = None
 
     try:
         result = client.fetch(url)
@@ -112,6 +120,13 @@ def scan_url(client: SafeClient, url: str, check_tls: bool = True, tls_inspector
             findings += tls_findings
             log.append(f"[tls] {tls_info.get('version') or tls_info.get('error', 'sin datos')}")
 
+        if discover is not None and client.scope.allows_url(final_url):
+            discovery, disc_findings, disc_log = run_discovery(
+                client, final_url, discover, initial=(final_url, response, result.chain)
+            )
+            findings += disc_findings
+            log += disc_log
+
     findings.sort(key=lambda f: SEVERITY_ORDER[f.severity])
     counts = {s: sum(1 for f in findings if f.severity == s) for s in SEVERITY_WEIGHT}
     sent = client.request_count - requests_before
@@ -125,6 +140,7 @@ def scan_url(client: SafeClient, url: str, check_tls: bool = True, tls_inspector
         "response": response_info,
         "tls": tls_info,
         "technologies": technologies,
+        "discovery": discovery,
         "findings": [f.to_dict() for f in findings],
         "summary": {
             "risk_score": risk_score(findings),

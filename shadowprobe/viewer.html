@@ -127,6 +127,13 @@ td.nombre { white-space: nowrap; font-weight: bold; }
 .bitacora { max-height: 260px; overflow: auto; }
 .aviso { border: 2px solid var(--stamp); padding: 10px 12px; background: #fff3e6; font-size: 13.5px; }
 details summary { cursor: pointer; font-weight: bold; }
+.marca { display: inline-block; font-size: 11.5px; font-weight: bold; letter-spacing: .08em; text-transform: uppercase; padding: 0 6px; margin: 0 4px 4px 0; border: 2px solid currentColor; }
+.marca-open-redirect { color: var(--warn); }
+.marca-ssrf { color: #3d4f7a; }
+.marca-xss-reflected { color: var(--stamp); }
+.razon { display: block; font-size: 12px; color: var(--ink-soft); }
+.donde { display: block; font-size: 12.5px; }
+.lista-endpoints { max-height: 320px; overflow: auto; }
 footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
 @media (max-width: 620px) {
   header { padding-right: 0; display: flex; flex-direction: column; }
@@ -167,13 +174,13 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
     </svg>
     <div class="meta">CVP-Red-Unit · Expediente de reconocimiento</div>
     <h1>ShadowProbe</h1>
-    <p>Informe del escáner pasivo: respuesta HTTP, cabeceras de seguridad, cookies, TLS, tecnologías y hallazgos. Solo para activos dentro del alcance de un programa autorizado.</p>
+    <p>Informe del escáner pasivo: respuesta HTTP, cabeceras de seguridad, cookies, TLS, tecnologías, descubrimiento de superficie y hallazgos. Solo para activos dentro del alcance de un programa autorizado.</p>
   </header>
 
   <section class="carga" id="carga">
     <h2>Carga del informe <small>reporte.json del CLI</small></h2>
     <p class="ayuda">El navegador no puede escanear otros sitios (lo bloquea CORS), por eso el análisis lo hace el CLI y esta página lo muestra. Corré:</p>
-    <pre>python -m shadowprobe scan https://objetivo.dentro.del.alcance --scope scope.txt --handle tu_usuario --html reporte.html --json reporte.json</pre>
+    <pre>python -m shadowprobe scan https://objetivo.dentro.del.alcance --scope scope.txt --handle tu_usuario --discover --html reporte.html --json reporte.json</pre>
     <p class="ayuda">Con <code>--html</code> ya tenés un archivo que se abre solo con doble clic. Si tenés el JSON, cargalo acá:</p>
     <div class="drop" id="drop">
       <span>Arrastrá el <strong>reporte.json</strong> a este recuadro</span>
@@ -220,7 +227,10 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
     <div class="filtros" id="filtros"></div>
     <div id="hallazgos"></div>
 
-    <h2>VIII. Bitácora del escaneo</h2>
+    <h2>VIII. Descubrimiento <small id="descResumen"></small></h2>
+    <div id="descubrimiento"></div>
+
+    <h2>IX. Bitácora del escaneo</h2>
     <pre class="bitacora" id="bitacora"></pre>
   </div>
 
@@ -238,6 +248,9 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
   var NOMBRES_SEV = { critical: "Crítica", high: "Alta", medium: "Media", low: "Baja", info: "Info" };
   var reportes = [];
   var filtroSev = {};
+  var filtroParam = "interesantes";
+  var MARCAS = { "open-redirect": "Open redirect", ssrf: "SSRF", "xss-reflected": "Reflejado (XSS)" };
+  var FILTROS_PARAM = [["interesantes", "Interesantes"], ["open-redirect", "Open redirect"], ["ssrf", "SSRF"], ["xss-reflected", "Reflejados"], ["todos", "Todos"]];
 
   function $(id) { return document.getElementById(id); }
   // Todo el contenido del reporte viene del sitio escaneado: se escribe solo con textContent.
@@ -317,7 +330,7 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
     // Respuesta
     var cont = $("respuesta"); vacio(cont);
     if (!resp.final_url) {
-      cont.appendChild(el("div", { "class": "aviso", text: "No hubo respuesta del objetivo. Revisá la bitácora (sección VIII): suele ser un error de conexión, DNS o un bloqueo." }));
+      cont.appendChild(el("div", { "class": "aviso", text: "No hubo respuesta del objetivo. Revisá la bitácora (sección IX): suele ser un error de conexión, DNS o un bloqueo." }));
     } else {
       var cadena = Array.isArray(resp.redirect_chain) ? resp.redirect_chain : [];
       var tablaR = el("table", null, [el("thead", null, [el("tr", null, [el("th", { text: "Paso" }), el("th", { text: "Estado" }), el("th", { text: "URL" }), el("th", { text: "Redirige a" })])])]);
@@ -423,7 +436,95 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
       lista.appendChild(caja);
     });
 
+    mostrarDescubrimiento(r);
     $("bitacora").textContent = (r.log || []).join("\n") || "Sin bitácora.";
+  }
+
+  function tabla(titulos, filas) {
+    var t = el("table", null, [el("thead", null, [el("tr", null, titulos.map(function (x) { return el("th", { text: x }); }))])]);
+    var b = el("tbody");
+    filas.forEach(function (f) { b.appendChild(f); });
+    t.appendChild(b);
+    return t;
+  }
+
+  function mostrarDescubrimiento(r) {
+    var cont = $("descubrimiento"); vacio(cont);
+    var d = r.discovery;
+    if (!d) {
+      $("descResumen").textContent = "";
+      cont.appendChild(texto("No se corrió el descubrimiento. Agregá --discover al comando para sumar crawl, robots.txt, sitemap, security.txt, endpoints en JS y clasificación de parámetros."));
+      return;
+    }
+    var params = Array.isArray(d.parameters) ? d.parameters : [];
+    var endpoints = Array.isArray(d.endpoints) ? d.endpoints : [];
+    $("descResumen").textContent = d.pages_crawled + " páginas · " + d.requests_sent + " requests";
+
+    var robots = d.robots || {};
+    var sec = d.security_txt || {};
+    var ficha = el("div", { "class": "ficha" });
+    ficha.appendChild(dato("Endpoints", endpoints.length));
+    ficha.appendChild(dato("Parámetros", params.length));
+    ficha.appendChild(dato("Interesantes", params.filter(function (p) { return (p.tags || []).length; }).length));
+    ficha.appendChild(dato("robots.txt", Array.isArray(robots.disallow) ? robots.disallow.length + " Disallow" : "no (" + (robots.status == null ? "sin respuesta" : robots.status) + ")"));
+    ficha.appendChild(dato("security.txt", sec.found ? (sec.expired ? "vencido" : "presente") : "no encontrado"));
+    ficha.appendChild(dato("Sitemaps / JS", (d.sitemaps || []).length + " / " + (d.js_files || []).length));
+    cont.appendChild(ficha);
+
+    var politicas = ((sec.fields || {}).policy) || [];
+    if (politicas.length) {
+      cont.appendChild(el("p", { "class": "nota", text: "Política publicada en security.txt (leela antes de probar): " + politicas.join(", ") }));
+    }
+    if ((d.out_of_scope_hosts || []).length) {
+      cont.appendChild(texto("Hosts vistos fuera de alcance (no se tocaron): " + d.out_of_scope_hosts.join(", ")));
+    }
+
+    cont.appendChild(el("h3", { text: "Parámetros" }));
+    cont.appendChild(texto("Son pistas para probar a mano, no hallazgos. Open redirect y SSRF salen del nombre o del valor del parámetro. Reflejado significa que el valor que ya traía la URL aparece tal cual en la respuesta. No se envió ningún payload."));
+    var filtros = el("div", { "class": "filtros" });
+    FILTROS_PARAM.forEach(function (f) {
+      var b = el("button", { type: "button", "aria-pressed": String(filtroParam === f[0]), text: f[1] });
+      b.addEventListener("click", function () { filtroParam = f[0]; mostrarDescubrimiento(r); });
+      filtros.appendChild(b);
+    });
+    cont.appendChild(filtros);
+    var visibles = params.filter(function (p) {
+      var tags = p.tags || [];
+      if (filtroParam === "todos") { return true; }
+      if (filtroParam === "interesantes") { return tags.length > 0; }
+      return tags.indexOf(filtroParam) !== -1;
+    });
+    if (!visibles.length) {
+      cont.appendChild(texto("Ningún parámetro para este filtro."));
+    } else {
+      cont.appendChild(tabla(["Parámetro", "Candidato a", "Dónde"], visibles.map(function (p) {
+        var marcas = el("td");
+        (p.tags || []).forEach(function (t) { marcas.appendChild(el("span", { "class": "marca marca-" + t, text: MARCAS[t] || t })); });
+        if (!(p.tags || []).length) { marcas.appendChild(document.createTextNode("—")); }
+        (p.reasons || []).slice(0, 2).forEach(function (x) { marcas.appendChild(el("span", { "class": "razon", text: x })); });
+        var donde = el("td");
+        var lugares = (p.reflections || []).map(function (x) { return x.url + " (" + x.context + ")"; })
+          .concat((p.occurrences || []).map(function (o) { return o.method + " " + o.url + " [" + o.source + "]"; }));
+        lugares.slice(0, 3).forEach(function (l) { donde.appendChild(el("span", { "class": "donde", text: l })); });
+        if ((p.total_occurrences || 0) > 3) { donde.appendChild(el("span", { "class": "razon", text: "+" + (p.total_occurrences - 3) + " más" })); }
+        return el("tr", null, [el("td", { "class": "nombre", text: p.name }), marcas, donde]);
+      })));
+    }
+
+    var det = el("details", { style: "margin-top:10px" });
+    det.appendChild(el("summary", { text: "Endpoints encontrados (" + endpoints.length + ")" }));
+    det.appendChild(texto("Fuentes: start/crawl (enlaces), sitemap, robots, form (formularios, nunca enviados), script, js (rutas dentro de JavaScript, no se pidieron). Sin estado HTTP = no se pidió."));
+    det.appendChild(el("pre", { "class": "lista-endpoints", text: endpoints.map(function (e) {
+      return e.method + (e.status ? " " + e.status : "") + " " + e.url + "  [" + (e.sources || []).join(", ") + "]";
+    }).join("\n") || "Ninguno." }));
+    cont.appendChild(det);
+
+    var salteados = d.skipped || {};
+    var lineas = [];
+    if ((salteados.robots || []).length) { lineas.push("Prohibidas por robots.txt (no pedidas): " + salteados.robots.length); }
+    if ((salteados.unsafe || []).length) { lineas.push("Parecen acciones como logout o delete (no pedidas): " + salteados.unsafe.length); }
+    if ((salteados.budget || []).length) { lineas.push("Fuera del presupuesto de páginas o JS: " + salteados.budget.length); }
+    if (lineas.length) { cont.appendChild(texto(lineas.join(" · "))); }
   }
 
   function buscarCabecera(headers, nombre) {

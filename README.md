@@ -3,6 +3,9 @@
 Escáner **pasivo y no destructivo** para bug bounty. Le pasás una URL y te devuelve un
 expediente con todo lo que se puede saber del sitio mirando sus respuestas normales:
 redirecciones, cabeceras de seguridad, política CSP, cookies, TLS y tecnologías con versión.
+Con `--discover` además mapea la superficie: robots.txt, sitemap, security.txt, un crawl liviano
+dentro del alcance, rutas escondidas en el JavaScript y los parámetros que conviene probar
+(candidatos a open redirect, SSRF y XSS reflejado).
 Cada observación viene explicada, con su categoría VRT de Bugcrowd y un aviso de si se puede
 reportar sola o sirve como pista para encadenar con otro bug.
 
@@ -58,6 +61,14 @@ python -m shadowprobe scan https://www.ejemplo.com \
   --html reporte.html --json reporte.json --md reporte.md
 ```
 
+Para sumar el descubrimiento de superficie (recomendado), agregá `--discover`:
+
+```bash
+python -m shadowprobe scan https://www.ejemplo.com \
+  --scope scope.txt --handle tu_usuario \
+  --discover --html reporte.html --json reporte.json
+```
+
 | Opción | Para qué sirve |
 |---|---|
 | `--scope` | Archivo de alcance. **Obligatorio**. |
@@ -68,6 +79,14 @@ python -m shadowprobe scan https://www.ejemplo.com \
 | `--no-tls` | No inspeccionar TLS. |
 | `--html` / `--json` / `--md` | Formatos de salida. |
 | `--timeout` | Segundos de espera por request (por defecto 15). |
+| `--discover` | Activa el descubrimiento: robots.txt, sitemap, security.txt, crawl, JS y parámetros. |
+| `--max-pages` | Páginas HTML que puede pedir el crawl (por defecto 25). |
+| `--max-depth` | Cuántos clics de distancia desde la URL inicial (por defecto 2). |
+| `--max-js` | Archivos JavaScript a analizar (por defecto 10). |
+| `--ignore-robots` | Crawlear también lo que robots.txt prohíbe. Usalo solo si el programa lo permite. |
+
+Con `--discover` y los valores por defecto, un escaneo hace como mucho unas 40 requests. A
+2 por segundo, tarda alrededor de 20 segundos por URL.
 
 En la terminal vas a ver la bitácora y un resumen por URL con la cantidad de hallazgos por
 severidad.
@@ -85,7 +104,10 @@ no necesita servidor ni otros archivos. Tiene estas secciones:
 6. **Tecnologías**: qué software se detectó y con qué versión.
 7. **Hallazgos**: cada observación con evidencia, recomendación, VRT y si es reportable sola.
    Se pueden filtrar por severidad.
-8. **Bitácora**: lo que hizo el escáner.
+8. **Descubrimiento** (si usaste `--discover`): resumen de robots.txt, security.txt y sitemaps,
+   la tabla de parámetros con filtros (Interesantes, Open redirect, SSRF, Reflejados, Todos),
+   el motivo de cada marca y la lista completa de endpoints con su fuente.
+9. **Bitácora**: lo que hizo el escáner.
 
 El botón **Imprimir / PDF** sirve para guardarlo. `reporte.md` tiene lo mismo en Markdown,
 cómodo para copiar partes a un reporte, y `reporte.json` sirve para procesarlo con otras
@@ -166,6 +188,57 @@ argumento para subir la severidad en el reporte.
   enfocarte en las vulnerabilidades típicas del framework (por ejemplo, plugins en WordPress o
   endpoints de debug en Laravel). La divulgación de versiones sola no paga; el CVE explotable sí.
 
+### Descubrimiento de superficie (`--discover`)
+
+El objetivo es responder "¿dónde pruebo primero?" sin mandar nada raro al sitio. Todo pasa
+por las mismas barandas (alcance, solo GET, rate limit) y tiene un presupuesto fijo.
+
+**robots.txt**
+- **Qué mira:** las reglas `Allow`/`Disallow` y los sitemaps que declara.
+- **Qué se busca:** robots.txt no protege nada, solo le pide a Google que no indexe. Las rutas
+  que lista suelen ser las que el dueño no quiere que se vean (`/admin`, `/backup`, `/internal`).
+  El escáner marca las que suenan sensibles para que las revises a mano. Por defecto el crawl
+  **respeta** robots.txt: esas rutas se listan pero no se piden.
+
+**security.txt** (`/.well-known/security.txt`, RFC 9116)
+- **Qué mira:** `Contact`, `Expires` y `Policy`. Avisa si falta o si venció.
+- **Qué se busca:** el link a la política de divulgación. **Leela antes de probar**: ahí suelen
+  estar las reglas y las exclusiones. Que falte o esté vencido no paga, es solo informativo.
+
+**Sitemaps**
+- **Qué mira:** `sitemap.xml` (o los que declara robots.txt), incluidos los índices de sitemaps.
+- **Qué se busca:** páginas que no están enlazadas desde el inicio. Esas URLs se suman al crawl.
+
+**Crawl liviano**
+- **Qué mira:** sigue enlaces, iframes, meta refresh y formularios desde la URL inicial, hasta
+  `--max-pages` páginas y `--max-depth` clics, solo en hosts del alcance. Las URLs que solo
+  cambian el valor de un parámetro (`?id=1`, `?id=2`) cuentan como una sola página.
+- **Qué evita:** no sigue enlaces que suenan a acciones (`logout`, `delete`, `unsubscribe`,
+  `reset`...) y **nunca envía formularios**. Solo los registra con sus campos.
+- **Qué se busca:** el mapa de páginas, formularios y parámetros reales del sitio.
+
+**Endpoints en JavaScript**
+- **Qué mira:** los JS del sitio (hasta `--max-js`) y los scripts inline. Extrae strings que
+  parecen rutas o URLs (`/api/v1/users`, `https://api.ejemplo.com/...`).
+- **Qué se busca:** APIs y rutas que no aparecen en ningún enlace, muchas veces con parámetros.
+  Los endpoints encontrados **se listan pero no se piden**. Los hosts fuera del alcance se
+  anotan aparte y no se tocan.
+
+**Clasificación de parámetros**
+
+Junta todos los parámetros que aparecieron (URLs, formularios y JS) y marca los que conviene
+probar primero:
+
+| Marca | Cuándo se pone | Por qué importa |
+|---|---|---|
+| **Open redirect** | Nombres como `redirect`, `redirect_uri`, `next`, `returnUrl`, `goto`, `dest`, `callback`, o un valor que ya es una URL o ruta. También si el valor aparece en la cabecera `Location` de una redirección. | Si el sitio redirige a donde diga el parámetro, sirve para phishing y, sobre todo, para robar tokens de OAuth (eso sube mucho el impacto). |
+| **SSRF** | Nombres como `url`, `uri`, `src`, `webhook`, `feed`, `proxy`, `image`, `file`, `callback`, o un valor que es una URL. | Si el servidor va a buscar esa URL, puede terminar pidiendo recursos internos (metadata de la nube, servicios internos). Para probarlo usá solo un endpoint OOB propio. |
+| **Reflejado (XSS)** | El valor que ya traía la URL aparece tal cual en la respuesta. Se indica si cae en el HTML, en un atributo o dentro de un `<script>`. | Es el primer lugar donde buscar XSS reflejado. El contexto te dice qué tipo de prueba hace falta. |
+
+Son **pistas, no hallazgos**: el escáner no manda payloads ni marcadores. Para detectar el
+reflejo usa solo los valores que ya traían las URLs del propio sitio. Probarlos de verdad queda
+para la próxima fase y, mientras tanto, a mano y dentro de las reglas del programa.
+
 ### Severidad y puntaje
 
 - Cada hallazgo tiene severidad (`info`, `low`, `medium`, `high`, `critical`) y una categoría
@@ -184,6 +257,9 @@ argumento para subir la severidad en el reporte.
 - **Solo métodos seguros:** GET, HEAD y OPTIONS. Cualquier otro método se bloquea en el código.
 - **Rate limit:** 2 requests por segundo por defecto.
 - **Identificable:** User-Agent `ShadowProbe/x.y (...) bugcrowd:<handle>`.
+- **Descubrimiento acotado:** presupuesto fijo de páginas, profundidad y JS. Respeta robots.txt,
+  no sigue enlaces de acciones (logout, delete...), nunca envía formularios y no pide los
+  endpoints que encuentra en el JavaScript.
 
 ## Problemas comunes
 
@@ -196,8 +272,6 @@ argumento para subir la severidad en el reporte.
 
 ## Próximas fases
 
-- Descubrimiento: crawl liviano dentro del alcance, robots/sitemap/security.txt, endpoints en
-  JS y clasificación de parámetros candidatos a SSRF, open redirect y XSS.
 - Chequeos activos de bajo impacto: reflejo con marcador inofensivo, open redirect, CORS,
   archivos expuestos y SSRF solo contra un endpoint OOB propio.
 

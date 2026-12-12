@@ -192,8 +192,8 @@ _Nota:_ Útil para subir el impacto de un XSS (robo de sesión). Solo, suele ser
 - URL final: `https://www.ejemplo.com/`
 - Estado HTTP: 200
 - Fecha: 2026-12-12T02:56:41.546133+00:00
-- Requests enviados: 1
-- Puntaje de riesgo orientativo: 0/100
+- Requests enviados: 10
+- Puntaje de riesgo orientativo: 4/100
 - TLS: TLSv1.3, vence en 74 días
 
 ### Tecnologías
@@ -203,6 +203,108 @@ _Nota:_ Útil para subir el impacto de un XSS (robo de sesión). Solo, suele ser
 | Cloudflare | - | header server, header cf-ray |
 | Next.js | - | html |
 
+### Descubrimiento
+
+- Páginas crawleadas: 5 · endpoints: 13 · parámetros: 8 · requests: 9
+- robots.txt: 2 rutas Disallow
+- security.txt: `https://www.ejemplo.com/.well-known/security.txt` (https://www.ejemplo.com/vdp)
+- JS analizados: 1
+- Hosts vistos fuera de alcance (no se tocaron): `fuera.net`
+
+#### Parámetros interesantes
+
+| Parámetro | Candidato a | Dónde |
+|---|---|---|
+| `q` | reflejado (XSS) | `https://www.ejemplo.com/buscar?q=zapatillas` |
+| `callback_url` | open redirect, SSRF | `https://www.ejemplo.com/contacto` |
+| `next` | open redirect, SSRF | `https://www.ejemplo.com/login?next=/cuenta` |
+| `target` | open redirect | `https://www.ejemplo.com/api/v1/proxy?target=x` |
+| `url` | SSRF, open redirect | `https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo` |
+| `file` | SSRF | `https://www.ejemplo.com/api/v1/export?file=report.csv` |
+
+Otros parámetros: `email`, `user`
+
+<details><summary>Endpoints (13)</summary>
+
+```
+GET https://www.ejemplo.com/  [start]
+GET https://www.ejemplo.com/api/v1/export?file=report.csv  [js:/static/app.js]
+GET https://www.ejemplo.com/api/v1/proxy?target=x  [js:/static/app.js]
+GET https://www.ejemplo.com/backup/  [robots]
+GET https://www.ejemplo.com/buscar?q=zapatillas  [crawl]
+POST https://www.ejemplo.com/contacto  [form]
+GET https://www.ejemplo.com/desde-sitemap  [sitemap, crawl]
+GET https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo  [crawl]
+GET https://www.ejemplo.com/login?next=/cuenta  [crawl, form]
+GET https://www.ejemplo.com/privado/  [robots]
+GET https://www.ejemplo.com/privado/x  [crawl]
+GET https://www.ejemplo.com/salir/logout  [crawl]
+GET https://www.ejemplo.com/static/app.js  [script]
+```
+
+</details>
+
 ### Hallazgos
 
-Sin observaciones.
+#### [INFO] robots.txt menciona rutas que parecen sensibles
+
+**VRT sugerida:** Sensitive Data Exposure > Disclosure of Secrets > Publicly accessible Robots.txt  
+**¿Reportable solo?:** no, usalo como pista o para encadenar
+
+robots.txt no protege nada: solo le pide a los buscadores que no indexen. Estas rutas pueden valer una revisión manual (sin fuerza bruta).
+
+```
+/backup/
+```
+
+**Recomendación:** Proteger con autenticación lo que no deba ser público.
+
+_Nota:_ No es reportable por sí solo. Solo sirve si alguna ruta expone algo real.
+
+#### [INFO] security.txt incompleto o vencido
+
+**¿Reportable solo?:** no, usalo como pista o para encadenar
+
+security.txt existe pero venció (Expires: 2020-01-01T00:00:00Z).
+
+```
+https://www.ejemplo.com/.well-known/security.txt
+```
+
+**Recomendación:** Actualizar security.txt según RFC 9116.
+
+_Nota:_ Informativo; no suele pagar.
+
+#### [INFO] 5 parámetros candidatos a open redirect / SSRF
+
+**VRT sugerida:** Unvalidated Redirects and Forwards > Open Redirect > GET-Based / Server Security Misconfiguration > Server-Side Request Forgery (SSRF)  
+**¿Reportable solo?:** no, usalo como pista o para encadenar
+
+Por el nombre o el valor, estos parámetros probablemente reciben una URL. Son los primeros lugares donde probar open redirect y SSRF, a mano y dentro de las reglas del programa. ShadowProbe no envió ningún payload.
+
+```
+callback_url [open-redirect,ssrf] https://www.ejemplo.com/contacto
+next [open-redirect,ssrf] https://www.ejemplo.com/login?next=/cuenta
+target [open-redirect] https://www.ejemplo.com/api/v1/proxy?target=x
+url [ssrf,open-redirect] https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo
+file [ssrf] https://www.ejemplo.com/api/v1/export?file=report.csv
+```
+
+**Recomendación:** Validar destinos contra una lista de permitidos del lado del servidor.
+
+_Nota:_ Es una pista, no un hallazgo. Para SSRF usá solo un endpoint OOB propio.
+
+#### [INFO] 1 parámetros que se reflejan en la respuesta
+
+**VRT sugerida:** Cross-Site Scripting (XSS) > Reflected > Non-Self  
+**¿Reportable solo?:** no, usalo como pista o para encadenar
+
+El valor que ya traía la URL aparece tal cual en el HTML o en Location. Puede ser inofensivo (está codificado en otro lado, es texto plano) o el inicio de un XSS reflejado. Revisá el contexto a mano.
+
+```
+q (html) https://www.ejemplo.com/buscar?q=zapatillas
+```
+
+**Recomendación:** Codificar la salida según el contexto (HTML, atributo, JS).
+
+_Nota:_ Pista para la Fase 3. No es XSS hasta que se demuestre ejecución.

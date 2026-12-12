@@ -13,6 +13,7 @@ from pathlib import Path
 
 from . import __version__
 from .client import SafeClient
+from .discovery import DiscoveryOptions
 from .report import to_html, to_json, to_markdown
 from .scanner import scan_url
 from .scope import Scope
@@ -46,6 +47,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Cabecera extra, por ejemplo -H 'X-Bugcrowd-Research: usuario'.",
     )
     scan.add_argument("--no-tls", action="store_true", help="No inspeccionar TLS.")
+    disc = scan.add_argument_group("descubrimiento (Fase 2)")
+    disc.add_argument(
+        "--discover", action="store_true",
+        help="Crawl liviano + robots/sitemap/security.txt + JS + clasificación de parámetros.",
+    )
+    disc.add_argument("--max-pages", type=int, default=25, help="Páginas HTML a pedir (default 25).")
+    disc.add_argument("--max-depth", type=int, default=2, help="Profundidad de enlaces (default 2).")
+    disc.add_argument("--max-js", type=int, default=10, help="Archivos JS a analizar (default 10).")
+    disc.add_argument(
+        "--ignore-robots", action="store_true",
+        help="Crawlear también rutas prohibidas en robots.txt (solo si el programa lo permite).",
+    )
     scan.add_argument("--json", dest="json_out", help="Guardar reporte JSON (lo abre el visor web).")
     scan.add_argument("--md", dest="md_out", help="Guardar reporte Markdown.")
     scan.add_argument(
@@ -94,13 +107,22 @@ def main(argv: list[str] | None = None) -> int:
         print("[error] ninguna URL está dentro del alcance", file=sys.stderr)
         return 3
 
+    discover = None
+    if args.discover:
+        discover = DiscoveryOptions(
+            max_pages=max(1, args.max_pages),
+            max_depth=max(0, args.max_depth),
+            max_js=max(0, args.max_js),
+            respect_robots=not args.ignore_robots,
+        )
+
     reports = []
     with SafeClient(
         scope, rate=args.rate, timeout=args.timeout, handle=args.handle,
         extra_headers=dict(args.header),
     ) as client:
         for url in in_scope:
-            report = scan_url(client, url, check_tls=not args.no_tls)
+            report = scan_url(client, url, check_tls=not args.no_tls, discover=discover)
             for line in report["log"]:
                 print(line, file=sys.stderr)
             s = report["summary"]
