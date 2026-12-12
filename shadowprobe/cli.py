@@ -17,10 +17,33 @@ from .discovery import DiscoveryOptions
 from .report import to_html, to_json, to_markdown
 from .scanner import scan_url
 from .scope import Scope
+from .verify import VerifyOptions
 
 BANNER = (
     "ShadowProbe {v}: usalo solo contra activos dentro del alcance de un programa que te autorice."
 )
+
+
+VERIFY_CLASSES = ("open-redirect", "xss-reflected", "ssrf")
+
+VERIFY_WARNING = """
+[verify] ATENCIÓN: --verify hace testing ACTIVO. Manda requests con valores de prueba
+         (example.com, un marcador sin código y tu URL OOB) a los parámetros candidatos.
+         Usalo solo si tenés autorización escrita del dueño del sistema o si el programa
+         de bug bounty lo permite. Probar sin permiso puede ser delito.
+"""
+
+
+def _confirm_authorization(args) -> bool:
+    print(VERIFY_WARNING, file=sys.stderr)
+    if args.yes:
+        print("[verify] confirmación dada con --yes", file=sys.stderr)
+        return True
+    if not sys.stdin.isatty():
+        print("[error] sin terminal interactiva: agregá --yes para confirmar que tenés autorización", file=sys.stderr)
+        return False
+    answer = input("¿Tenés autorización para probar estos objetivos? Escribí SI para seguir: ")
+    return answer.strip().lower() in ("si", "sí")
 
 
 def _parse_header(value: str) -> tuple[str, str]:
@@ -31,7 +54,7 @@ def _parse_header(value: str) -> tuple[str, str]:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="shadowprobe", description="Escáner pasivo para bug bounty.")
+    parser = argparse.ArgumentParser(prog="shadowprobe", description="Escáner para bug bounty: pasivo por defecto, verificación activa solo con --verify.")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -58,6 +81,31 @@ def build_parser() -> argparse.ArgumentParser:
     disc.add_argument(
         "--ignore-robots", action="store_true",
         help="Crawlear también rutas prohibidas en robots.txt (solo si el programa lo permite).",
+    )
+    ver = scan.add_argument_group("verificación activa (Fase 3, requiere autorización)")
+    ver.add_argument(
+        "--verify", action="store_true",
+        help="Confirma los candidatos de --discover con pruebas inofensivas (activa --discover).",
+    )
+    ver.add_argument(
+        "--oob-url",
+        help="Tu endpoint out-of-band para SSRF (interactsh o Burp Collaborator), ej. abc123.oast.fun.",
+    )
+    ver.add_argument("--verify-max", type=int, default=40, help="Tope de requests de verificación (default 40).")
+    ver.add_argument(
+        "--verify-params", type=int, default=10, help="Parámetros a probar por clase (default 10)."
+    )
+    ver.add_argument(
+        "--verify-only", action="append", choices=VERIFY_CLASSES, default=[],
+        help="Probar solo esta clase (se puede repetir). Default: todas.",
+    )
+    ver.add_argument(
+        "--verify-js", action="store_true",
+        help="Probar también rutas encontradas dentro de JS (nunca se pidieron en --discover).",
+    )
+    ver.add_argument(
+        "--yes", action="store_true",
+        help="No preguntar la confirmación de autorización (para scripts).",
     )
     scan.add_argument("--json", dest="json_out", help="Guardar reporte JSON (lo abre el visor web).")
     scan.add_argument("--md", dest="md_out", help="Guardar reporte Markdown.")
@@ -116,13 +164,37 @@ def main(argv: list[str] | None = None) -> int:
             respect_robots=not args.ignore_robots,
         )
 
+    verify = None
+    if args.verify:
+        if not _confirm_authorization(args):
+            print("[verify] cancelado: no se envió nada", file=sys.stderr)
+            return 4
+        if discover is None:
+            discover = DiscoveryOptions(
+                max_pages=max(1, args.max_pages),
+                max_depth=max(0, args.max_depth),
+                max_js=max(0, args.max_js),
+                respect_robots=not args.ignore_robots,
+            )
+        verify = VerifyOptions(
+            max_requests=max(0, args.verify_max),
+            max_params_per_class=max(1, args.verify_params),
+            oob_url=args.oob_url,
+            include_js=args.verify_js,
+            classes=tuple(args.verify_only) or VERIFY_CLASSES,
+        )
+        if "ssrf" in verify.classes and not args.oob_url:
+            print("[verify] sin --oob-url no se prueba SSRF (solo open redirect y XSS)", file=sys.stderr)
+
     reports = []
     with SafeClient(
         scope, rate=args.rate, timeout=args.timeout, handle=args.handle,
         extra_headers=dict(args.header),
     ) as client:
         for url in in_scope:
-            report = scan_url(client, url, check_tls=not args.no_tls, discover=discover)
+            report = scan_url(
+                client, url, check_tls=not args.no_tls, discover=discover, verify=verify
+            )
             for line in report["log"]:
                 print(line, file=sys.stderr)
             s = report["summary"]

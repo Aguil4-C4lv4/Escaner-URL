@@ -125,9 +125,16 @@ td.nombre { white-space: nowrap; font-weight: bold; }
 .filtros button { font-size: 11.5px; padding: 4px 10px; }
 .filtros button[aria-pressed=false] { background: transparent; color: var(--ink); }
 .bitacora { max-height: 260px; overflow: auto; }
+.veredicto { display: inline-block; font-size: 11.5px; font-weight: bold; letter-spacing: .1em; text-transform: uppercase; padding: 1px 8px; border: 2px solid currentColor; white-space: nowrap; }
+.veredicto-confirmed { color: var(--stamp); transform: rotate(-3deg); }
+.veredicto-likely { color: var(--warn); }
+.veredicto-pending-oob { color: #3d4f7a; }
+.veredicto-not-confirmed, .veredicto-not-tested, .veredicto-error { color: var(--ink-soft); border-width: 1px; }
+.evidencia { border: 1px solid var(--rule); background: rgba(251,243,223,.75); padding: 10px 14px; margin: 10px 0; }
+.evidencia h4 { margin: 0 0 6px; font-size: 14px; }
 .aviso { border: 2px solid var(--stamp); padding: 10px 12px; background: #fff3e6; font-size: 13.5px; }
 details summary { cursor: pointer; font-weight: bold; }
-.marca { display: inline-block; font-size: 11.5px; font-weight: bold; letter-spacing: .08em; text-transform: uppercase; padding: 0 6px; margin: 0 4px 4px 0; border: 2px solid currentColor; }
+.marca { display: inline-block; white-space: nowrap; font-size: 11.5px; font-weight: bold; letter-spacing: .08em; text-transform: uppercase; padding: 0 6px; margin: 0 4px 4px 0; border: 2px solid currentColor; }
 .marca-open-redirect { color: var(--warn); }
 .marca-ssrf { color: #3d4f7a; }
 .marca-xss-reflected { color: var(--stamp); }
@@ -174,7 +181,7 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
     </svg>
     <div class="meta">CVP-Red-Unit · Expediente de reconocimiento</div>
     <h1>ShadowProbe</h1>
-    <p>Informe del escáner pasivo: respuesta HTTP, cabeceras de seguridad, cookies, TLS, tecnologías, descubrimiento de superficie y hallazgos. Solo para activos dentro del alcance de un programa autorizado.</p>
+    <p>Informe del escáner: respuesta HTTP, cabeceras de seguridad, cookies, TLS, tecnologías, descubrimiento de superficie, verificación de candidatos y hallazgos. Solo para activos dentro del alcance de un programa autorizado.</p>
   </header>
 
   <section class="carga" id="carga">
@@ -230,7 +237,10 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
     <h2>VIII. Descubrimiento <small id="descResumen"></small></h2>
     <div id="descubrimiento"></div>
 
-    <h2>IX. Bitácora del escaneo</h2>
+    <h2>IX. Verificación <small id="verResumen"></small></h2>
+    <div id="verificacion"></div>
+
+    <h2>X. Bitácora del escaneo</h2>
     <pre class="bitacora" id="bitacora"></pre>
   </div>
 
@@ -250,6 +260,7 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
   var filtroSev = {};
   var filtroParam = "interesantes";
   var MARCAS = { "open-redirect": "Open redirect", ssrf: "SSRF", "xss-reflected": "Reflejado (XSS)" };
+  var VEREDICTOS = { confirmed: "Confirmado", likely: "Probable", "pending-oob": "Pendiente OOB", "not-confirmed": "No confirmado", "not-tested": "No probado", error: "Error" };
   var FILTROS_PARAM = [["interesantes", "Interesantes"], ["open-redirect", "Open redirect"], ["ssrf", "SSRF"], ["xss-reflected", "Reflejados"], ["todos", "Todos"]];
 
   function $(id) { return document.getElementById(id); }
@@ -437,6 +448,7 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
     });
 
     mostrarDescubrimiento(r);
+    mostrarVerificacion(r);
     $("bitacora").textContent = (r.log || []).join("\n") || "Sin bitácora.";
   }
 
@@ -525,6 +537,61 @@ footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px;
     if ((salteados.unsafe || []).length) { lineas.push("Parecen acciones como logout o delete (no pedidas): " + salteados.unsafe.length); }
     if ((salteados.budget || []).length) { lineas.push("Fuera del presupuesto de páginas o JS: " + salteados.budget.length); }
     if (lineas.length) { cont.appendChild(texto(lineas.join(" · "))); }
+  }
+
+  function mostrarVerificacion(r) {
+    var cont = $("verificacion"); vacio(cont);
+    var v = r.verification;
+    if (!v) {
+      $("verResumen").textContent = "";
+      cont.appendChild(texto("No se corrió la verificación. Con autorización, agregá --verify (y --oob-url para SSRF) para confirmar los candidatos con pruebas inofensivas."));
+      return;
+    }
+    var res = Array.isArray(v.results) ? v.results : [];
+    var cuenta = function (st) { return res.filter(function (x) { return x.status === st; }).length; };
+    $("verResumen").textContent = res.length + " pruebas · " + (v.requests_sent || 0) + " requests";
+    cont.appendChild(el("p", { "class": "aviso", text: "Testing activo: estas pruebas solo valen si tenías autorización para el objetivo. Los payloads son inofensivos (example.com, un marcador sin código y tu URL OOB)." }));
+    var ficha = el("div", { "class": "ficha" });
+    ficha.appendChild(dato("Confirmados", cuenta("confirmed")));
+    ficha.appendChild(dato("Probables", cuenta("likely")));
+    ficha.appendChild(dato("Pendientes OOB", cuenta("pending-oob")));
+    ficha.appendChild(dato("No confirmados", cuenta("not-confirmed")));
+    cont.appendChild(ficha);
+    if (!res.length) { cont.appendChild(texto("No había candidatos para probar.")); return; }
+
+    cont.appendChild(tabla(["Resultado", "Clase", "Parámetro", "Payload enviado"], res.map(function (x) {
+      return el("tr", null, [
+        el("td", null, [el("span", { "class": "veredicto veredicto-" + x.status, text: VEREDICTOS[x.status] || x.status })]),
+        el("td", null, [el("span", { "class": "marca marca-" + x.vuln, text: MARCAS[x.vuln] || x.vuln })]),
+        el("td", { "class": "nombre", text: x.param }),
+        el("td", null, [el("code", { text: x.payload || "—" }), el("span", { "class": "razon", text: x.why || "" })])
+      ]);
+    })));
+
+    var pendientes = res.filter(function (x) { return x.status === "pending-oob"; });
+    if (pendientes.length) {
+      cont.appendChild(el("h3", { text: "Tokens OOB para cruzar" }));
+      cont.appendChild(texto("Buscá cada token en tu cliente de interactsh o Burp Collaborator. Si aparece una interacción desde una IP del objetivo, ese parámetro tiene SSRF."));
+      cont.appendChild(tabla(["Token", "Parámetro", "URL base"], pendientes.map(function (x) {
+        return fila([x.token, x.param, x.base_url]);
+      })));
+    }
+
+    res.filter(function (x) { return x.status === "confirmed" || x.status === "likely"; }).forEach(function (x) {
+      var caja = el("div", { "class": "evidencia" });
+      caja.appendChild(el("h4", { text: (MARCAS[x.vuln] || x.vuln) + " en «" + x.param + "» · " + (VEREDICTOS[x.status] || x.status) }));
+      caja.appendChild(el("p", { text: x.why }));
+      caja.appendChild(el("p", { "class": "meta", text: "Request" }));
+      caja.appendChild(el("pre", { text: x.request }));
+      caja.appendChild(el("p", { "class": "meta", text: "Respuesta" }));
+      caja.appendChild(el("pre", { text: x.response }));
+      if (x.snippet) {
+        caja.appendChild(el("p", { "class": "meta", text: "Fragmento de la respuesta (texto, no se interpreta)" }));
+        caja.appendChild(el("pre", { text: x.snippet }));
+      }
+      cont.appendChild(caja);
+    });
+    if ((v.skipped || []).length) { cont.appendChild(texto("Salteados: " + v.skipped.join(" · "))); }
   }
 
   function buscarCabecera(headers, nombre) {

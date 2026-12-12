@@ -15,6 +15,7 @@ from .checks.tls import inspect_tls
 from .client import SafeClient
 from .discovery import DiscoveryOptions, run_discovery
 from .findings import Finding
+from .verify import VerifyOptions, run_verify
 
 SECURITY_HEADERS = (
     "Strict-Transport-Security",
@@ -40,6 +41,7 @@ def scan_url(
     check_tls: bool = True,
     tls_inspector=inspect_tls,
     discover: DiscoveryOptions | None = None,
+    verify: VerifyOptions | None = None,
 ) -> dict:
     client.scope.require_url(url)
     started = datetime.now(timezone.utc)
@@ -50,6 +52,7 @@ def scan_url(
     tls_info: dict | None = None
     response_info: dict = {}
     discovery: dict | None = None
+    verification: dict | None = None
 
     try:
         result = client.fetch(url)
@@ -127,6 +130,11 @@ def scan_url(
             findings += disc_findings
             log += disc_log
 
+            if verify is not None:
+                verification, ver_findings, ver_log = run_verify(client, discovery, verify)
+                findings += ver_findings
+                log += ver_log
+
     findings.sort(key=lambda f: SEVERITY_ORDER[f.severity])
     counts = {s: sum(1 for f in findings if f.severity == s) for s in SEVERITY_WEIGHT}
     sent = client.request_count - requests_before
@@ -141,6 +149,7 @@ def scan_url(
         "tls": tls_info,
         "technologies": technologies,
         "discovery": discovery,
+        "verification": verification,
         "findings": [f.to_dict() for f in findings],
         "summary": {
             "risk_score": risk_score(findings),

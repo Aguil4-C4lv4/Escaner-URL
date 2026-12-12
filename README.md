@@ -1,11 +1,13 @@
 # ShadowProbe
 
-Escáner **pasivo y no destructivo** para bug bounty. Le pasás una URL y te devuelve un
+Escáner **no destructivo** para bug bounty, pasivo por defecto. Le pasás una URL y te devuelve un
 expediente con todo lo que se puede saber del sitio mirando sus respuestas normales:
 redirecciones, cabeceras de seguridad, política CSP, cookies, TLS y tecnologías con versión.
 Con `--discover` además mapea la superficie: robots.txt, sitemap, security.txt, un crawl liviano
 dentro del alcance, rutas escondidas en el JavaScript y los parámetros que conviene probar
 (candidatos a open redirect, SSRF y XSS reflejado).
+Con `--verify` (Fase 3, **testing activo, solo con autorización**) confirma esos candidatos con
+pruebas inofensivas y deja la evidencia lista para el reporte.
 Cada observación viene explicada, con su categoría VRT de Bugcrowd y un aviso de si se puede
 reportar sola o sirve como pista para encadenar con otro bug.
 
@@ -48,7 +50,7 @@ Para confirmar que tenés la versión nueva:
 
 ```bash
 python -m shadowprobe --version
-python -m shadowprobe scan --help | grep discover
+python -m shadowprobe scan --help | grep verify
 ```
 
 Si el segundo comando no muestra nada, seguís con una versión vieja: revisá que estés en la
@@ -112,12 +114,83 @@ python -m shadowprobe scan https://www.ejemplo.com \
 | `--max-depth` | Cuántos clics de distancia desde la URL inicial (por defecto 2). |
 | `--max-js` | Archivos JavaScript a analizar (por defecto 10). |
 | `--ignore-robots` | Crawlear también lo que robots.txt prohíbe. Usalo solo si el programa lo permite. |
+| `--verify` | Fase 3: confirma los candidatos con pruebas inofensivas. Activa `--discover` solo. Ver paso 4b. |
+| `--oob-url` | Tu endpoint OOB para probar SSRF (interactsh o Burp Collaborator). Sin esto, SSRF no se prueba. |
+| `--verify-max` | Tope de requests de verificación (por defecto 40). |
+| `--verify-params` | Parámetros a probar por clase (por defecto 10). |
+| `--verify-only` | Probar solo una clase: `open-redirect`, `xss-reflected` o `ssrf`. Se puede repetir. |
+| `--verify-js` | Probar también rutas sacadas del JavaScript (por defecto no se tocan). |
+| `--yes` | Saltear la pregunta de autorización (para scripts). |
 
 Con `--discover` y los valores por defecto, un escaneo hace como mucho unas 40 requests. A
 2 por segundo, tarda alrededor de 20 segundos por URL.
 
 En la terminal vas a ver la bitácora y un resumen por URL con la cantidad de hallazgos por
 severidad.
+
+### 4b. Verificar los candidatos (`--verify`, Fase 3)
+
+`--discover` te dice "este parámetro **parece** un open redirect". `--verify` lo prueba y te dice
+"**se confirma**" o "no se confirma", con la request y la respuesta como evidencia.
+
+> **Esto es testing activo.** Usalo solo si el programa lo permite o tenés autorización por
+> escrito del dueño. Antes de mandar nada, el escáner te pregunta si tenés autorización y tenés
+> que escribir `SI`. Si respondés otra cosa, no se envía ninguna request.
+
+**Paso 1: preparar un endpoint OOB (solo si querés probar SSRF).** Usá uno tuyo:
+
+- interactsh: instalá el cliente (`go install -v github.com/projectdiscovery/interactsh/cmd/interactsh-client@latest`),
+  corré `interactsh-client` y copiá el dominio que te da, algo como `c0ffee1234.oast.fun`.
+  Dejalo abierto: ahí van a aparecer las interacciones.
+- Burp Suite Pro: en la pestaña Collaborator, "Copy to clipboard".
+
+**Paso 2: correr el escaneo con `--verify`.**
+
+```bash
+python -m shadowprobe scan https://www.ejemplo.com \
+  --scope scope.txt --handle tu_usuario \
+  --verify --oob-url c0ffee1234.oast.fun \
+  --html reporte.html --json reporte.json --md reporte.md
+```
+
+Sin `--oob-url` prueba solo open redirect y XSS. Para una sola clase:
+`--verify --verify-only open-redirect`.
+
+**Paso 3: leer el resultado.** En la terminal y en la sección **IX. Verificación** del expediente,
+cada prueba sale con uno de estos resultados:
+
+| Resultado | Qué significa |
+|---|---|
+| **Confirmado** | La prueba salió positiva. Tenés la request, la respuesta y por qué cuenta. |
+| **Probable** | Hay señales fuertes pero falta algo (por ejemplo, la respuesta no es HTML). Revisalo a mano. |
+| **Pendiente OOB** | Se mandó el callback de SSRF. Buscá el token en tu cliente OOB (paso 4). |
+| **No confirmado** | El sitio se defendió bien en esa prueba (escapó los caracteres, no redirigió afuera). |
+
+**Paso 4: cruzar los tokens de SSRF.** La tabla "Tokens OOB para cruzar" lista cada token
+(`shpb...`) con su parámetro. Si en `interactsh-client` aparece una consulta DNS o HTTP con ese
+token **desde una IP del objetivo**, ese parámetro tiene SSRF. Si solo hay DNS, es un SSRF ciego
+(menor impacto). **No sigas con metadata de la nube ni servicios internos** sin permiso explícito
+del programa.
+
+**Qué manda cada prueba (y por qué es inofensiva):**
+
+| Clase | Qué envía | Cuándo se confirma |
+|---|---|---|
+| Open redirect | `https://example.com/shpb<token>` y, si no funciona, `//example.com/shpb<token>`. | Si la respuesta es una redirección con `Location` apuntando a `example.com`. La redirección **no se sigue**. |
+| XSS reflejado | `shpb<token>"'<>shpb<token>`: un marcador con cuatro caracteres especiales en el medio. Sin etiquetas, sin `<script>`, sin JavaScript. | Si el marcador vuelve y los caracteres que hacen falta para romper ese contexto llegan sin escapar (`<` y `>` en HTML, la comilla en un atributo, comilla o `</script>` dentro de un script). Después demostrá ejecución a mano con un payload mínimo, como `print()`. |
+| SSRF | `https://<token>.tu-oob/<token>`. | Cuando ves la interacción con ese token en tu cliente OOB. |
+
+**Cuántas requests manda:** como mucho `--verify-max` (40 por defecto), a la velocidad de `--rate`.
+Prueba hasta 10 parámetros por clase. Para XSS prueba primero los que ya se reflejaban en
+`--discover` y después el resto de los parámetros GET.
+
+**Qué NO hace:** no envía formularios, no usa POST/PUT/DELETE, no toca URLs que suenan a acciones
+(logout, delete, unsubscribe...), no prueba rutas sacadas del JavaScript salvo con `--verify-js`
+y nunca sale del alcance (la URL OOB la pide el servidor del objetivo, no el escáner).
+
+**Cómo pasarlo al reporte:** en `reporte.md` está la sección "Verificación" con cada caso
+confirmado: el "por qué cuenta", la request y la respuesta en bloques de código. Copiá eso como
+prueba de concepto, sumá el impacto y la VRT que figura en el hallazgo.
 
 ### 5. Leer el expediente
 
@@ -135,7 +208,9 @@ no necesita servidor ni otros archivos. Tiene estas secciones:
 8. **Descubrimiento** (si usaste `--discover`): resumen de robots.txt, security.txt y sitemaps,
    la tabla de parámetros con filtros (Interesantes, Open redirect, SSRF, Reflejados, Todos),
    el motivo de cada marca y la lista completa de endpoints con su fuente.
-9. **Bitácora**: lo que hizo el escáner.
+9. **Verificación** (si usaste `--verify`): resultado de cada prueba, tokens OOB para cruzar y
+   la evidencia (request, respuesta, fragmento y por qué cuenta) de lo confirmado.
+10. **Bitácora**: lo que hizo el escáner.
 
 El botón **Imprimir / PDF** sirve para guardarlo. `reporte.md` tiene lo mismo en Markdown,
 cómodo para copiar partes a un reporte, y `reporte.json` sirve para procesarlo con otras
@@ -149,7 +224,7 @@ herramientas o abrirlo en `index.html` (arrastrándolo).
 ## Qué escanea y qué se busca con cada cosa
 
 El escáner hace una o pocas requests GET normales (como un navegador) y analiza la respuesta.
-No envía payloads ni intenta explotar nada. La idea es mapear la superficie y encontrar
+Sin `--verify` no envía payloads ni intenta explotar nada. La idea es mapear la superficie y encontrar
 **debilidades de configuración** que te digan dónde vale la pena buscar a mano.
 
 ### Transporte y redirecciones
@@ -264,8 +339,8 @@ probar primero:
 | **Reflejado (XSS)** | El valor que ya traía la URL aparece tal cual en la respuesta. Se indica si cae en el HTML, en un atributo o dentro de un `<script>`. | Es el primer lugar donde buscar XSS reflejado. El contexto te dice qué tipo de prueba hace falta. |
 
 Son **pistas, no hallazgos**: el escáner no manda payloads ni marcadores. Para detectar el
-reflejo usa solo los valores que ya traían las URLs del propio sitio. Probarlos de verdad queda
-para la próxima fase y, mientras tanto, a mano y dentro de las reglas del programa.
+reflejo usa solo los valores que ya traían las URLs del propio sitio. Para probarlos de verdad
+usá `--verify` (paso 4b), solo con autorización.
 
 ### Severidad y puntaje
 
@@ -288,6 +363,9 @@ para la próxima fase y, mientras tanto, a mano y dentro de las reglas del progr
 - **Descubrimiento acotado:** presupuesto fijo de páginas, profundidad y JS. Respeta robots.txt,
   no sigue enlaces de acciones (logout, delete...), nunca envía formularios y no pide los
   endpoints que encuentra en el JavaScript.
+- **Verificación solo a pedido:** `--verify` no corre si no lo pedís y además te pide confirmar
+  la autorización. Payloads sin código ni nada destructivo, solo GET, presupuesto fijo de
+  requests y las mismas reglas de alcance.
 
 ## Problemas comunes
 
@@ -297,13 +375,15 @@ para la próxima fase y, mientras tanto, a mano y dentro de las reglas del progr
 | `ModuleNotFoundError: No module named 'httpx'` | No activaste el entorno virtual o faltan dependencias: `source .venv/bin/activate` y `pip install -r requirements.txt`. |
 | `[scope] salteado, fuera de alcance` | El host de la URL no coincide con ninguna regla de `scope.txt`. Ojo que `*.ejemplo.com` no incluye `ejemplo.com`. |
 | `[error] no se pudo conectar` | El sitio no responde, el DNS no resuelve o hay un firewall. Probá con `curl -I <url>`. |
+| `[error] sin terminal interactiva: agregá --yes` | Corriste `--verify` desde un script o con la entrada redirigida. Si tenés autorización, agregá `--yes`. |
+| `[verify] SSRF salteado: falta --oob-url` | Para probar SSRF hace falta tu dominio de interactsh o Collaborator en `--oob-url`. |
 | `[scope] redirección fuera de alcance no seguida` | El sitio redirige a otro dominio que no está en tu alcance. Es intencional. |
 | TLS con error | Puede ser un certificado inválido (eso mismo es un hallazgo) o que el puerto 443 esté cerrado. |
 
 ## Próximas fases
 
-- Chequeos activos de bajo impacto: reflejo con marcador inofensivo, open redirect, CORS,
-  archivos expuestos y SSRF solo contra un endpoint OOB propio.
+- Más chequeos activos de bajo impacto: CORS y archivos expuestos.
+- Leer automáticamente las interacciones de interactsh para confirmar SSRF sin cruzar a mano.
 
 ## Para desarrollo
 

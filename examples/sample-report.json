@@ -315,7 +315,8 @@
         "[tls] TLSv1.3",
         "[done] 2 requests HTTP enviados"
       ],
-      "discovery": null
+      "discovery": null,
+      "verification": null
     },
     {
       "tool": "ShadowProbe",
@@ -419,6 +420,41 @@
       ],
       "findings": [
         {
+          "id": "verified-open-redirect-next",
+          "title": "Open redirect confirmado en 'next'",
+          "severity": "medium",
+          "category": "verified",
+          "description": "El servidor respondió 302 con Location: https://example.com/shpb732e66f723, o sea que manda al navegador a example.com, un dominio que elegimos nosotros. La redirección no se siguió.",
+          "evidence": [
+            "GET /login?next=https%3A%2F%2Fexample.com%2Fshpb732e66f723 HTTP/1.1\nHost: www.ejemplo.com",
+            "",
+            "HTTP/1.1 302 Found\nLocation: https://example.com/shpb732e66f723"
+          ],
+          "recommendation": "Validar el destino contra una lista de permitidos o aceptar solo rutas relativas.",
+          "vrt": "Unvalidated Redirects and Forwards > Open Redirect > GET-Based",
+          "reportable_alone": true,
+          "note": "Muchos programas lo pagan poco solo; vale mucho más encadenado (robo de token OAuth, bypass de filtros SSRF)."
+        },
+        {
+          "id": "verified-xss-q",
+          "title": "Reflejo sin escapar en 'q' (html)",
+          "severity": "medium",
+          "category": "verified",
+          "description": "El marcador volvió en contexto html y los caracteres \"'<> llegaron sin escapar. En ese contexto alcanza con < y > para salir del texto e inyectar HTML/JS. Falta demostrar ejecución a mano (por ejemplo un print() en tu navegador) antes de reportar.",
+          "evidence": [
+            "GET /buscar?q=shpb351be684c4%22%27%3C%3Eshpb351be684c4 HTTP/1.1\nHost: www.ejemplo.com",
+            "",
+            "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8",
+            "",
+            "Fragmento de la respuesta:",
+            "l><body><h1>Resultados</h1><p>Buscaste: shpb351be684c4\"'<>shpb351be684c4</p></body></html>"
+          ],
+          "recommendation": "Codificar la salida según el contexto y sumar una CSP estricta.",
+          "vrt": "Cross-Site Scripting (XSS) > Reflected > Non-Self",
+          "reportable_alone": false,
+          "note": "Es XSS reportable cuando muestres ejecución en el navegador con un payload mínimo."
+        },
+        {
           "id": "robots-sensitive-paths",
           "title": "robots.txt menciona rutas que parecen sensibles",
           "severity": "info",
@@ -477,19 +513,55 @@
           "vrt": "Cross-Site Scripting (XSS) > Reflected > Non-Self",
           "reportable_alone": false,
           "note": "Pista para la Fase 3. No es XSS hasta que se demuestre ejecución."
+        },
+        {
+          "id": "verified-ssrf-pending-next",
+          "title": "SSRF por confirmar en 'next' (token shpbd1584acee3)",
+          "severity": "info",
+          "category": "verified",
+          "description": "Se envió el callback con el token shpbd1584acee3. Buscalo en tu cliente OOB (interactsh / Collaborator): si ves una consulta DNS o HTTP con ese token desde una IP del objetivo, el servidor fue a buscar la URL y el SSRF queda confirmado. Si solo hay DNS, es un SSRF ciego de menor impacto.",
+          "evidence": [
+            "GET /login?next=https%3A%2F%2Fshpbd1584acee3.c0ffee1234.oast.fun%2Fshpbd1584acee3 HTTP/1.1\nHost: www.ejemplo.com",
+            "",
+            "HTTP/1.1 302 Found\nLocation: https://shpbd1584acee3.c0ffee1234.oast.fun/shpbd1584acee3",
+            "",
+            "Callback enviado: https://shpbd1584acee3.c0ffee1234.oast.fun/shpbd1584acee3"
+          ],
+          "recommendation": "Si se confirma: allowlist de destinos, bloquear rangos internos y metadata.",
+          "vrt": "Server Security Misconfiguration > Server-Side Request Forgery (SSRF)",
+          "reportable_alone": false,
+          "note": "No pidas metadata ni servicios internos sin permiso explícito del programa."
+        },
+        {
+          "id": "verified-ssrf-pending-url",
+          "title": "SSRF por confirmar en 'url' (token shpb9b366f1129)",
+          "severity": "info",
+          "category": "verified",
+          "description": "Se envió el callback con el token shpb9b366f1129. Buscalo en tu cliente OOB (interactsh / Collaborator): si ves una consulta DNS o HTTP con ese token desde una IP del objetivo, el servidor fue a buscar la URL y el SSRF queda confirmado. Si solo hay DNS, es un SSRF ciego de menor impacto.",
+          "evidence": [
+            "GET /go?url=https%3A%2F%2Fshpb9b366f1129.c0ffee1234.oast.fun%2Fshpb9b366f1129 HTTP/1.1\nHost: www.ejemplo.com",
+            "",
+            "HTTP/1.1 302 Found\nLocation: /",
+            "",
+            "Callback enviado: https://shpb9b366f1129.c0ffee1234.oast.fun/shpb9b366f1129"
+          ],
+          "recommendation": "Si se confirma: allowlist de destinos, bloquear rangos internos y metadata.",
+          "vrt": "Server Security Misconfiguration > Server-Side Request Forgery (SSRF)",
+          "reportable_alone": false,
+          "note": "No pidas metadata ni servicios internos sin permiso explícito del programa."
         }
       ],
       "summary": {
-        "risk_score": 4,
+        "risk_score": 30,
         "by_severity": {
           "critical": 0,
           "high": 0,
-          "medium": 0,
+          "medium": 2,
           "low": 0,
-          "info": 4
+          "info": 6
         },
-        "reportable_alone": 0,
-        "requests_sent": 10
+        "reportable_alone": 1,
+        "requests_sent": 18
       },
       "log": [
         "[init] objetivo https://www.ejemplo.com/",
@@ -502,7 +574,15 @@
         "[sitemap] https://www.ejemplo.com/sitemap.xml: 2 entradas",
         "[js] https://www.ejemplo.com/static/app.js: 2 rutas/URLs (2 dentro del alcance)",
         "[discover] 5 páginas, 13 endpoints, 8 parámetros, 9 requests",
-        "[done] 10 requests HTTP enviados"
+        "[verify] open-redirect next: confirmed",
+        "[verify] open-redirect url: not-confirmed",
+        "[verify] xss-reflected q: confirmed",
+        "[verify] xss-reflected next: not-confirmed",
+        "[verify] xss-reflected url: not-confirmed",
+        "[verify] ssrf next: pending-oob",
+        "[verify] ssrf url: pending-oob",
+        "[verify] 7 pruebas, 8 requests",
+        "[done] 18 requests HTTP enviados"
       ],
       "discovery": {
         "options": {
@@ -882,6 +962,144 @@
           ],
           "budget": []
         }
+      },
+      "verification": {
+        "options": {
+          "max_requests": 40,
+          "max_params_per_class": 10,
+          "oob_url": "c0ffee1234.oast.fun",
+          "include_js": false,
+          "classes": [
+            "open-redirect",
+            "xss-reflected",
+            "ssrf"
+          ]
+        },
+        "requests_sent": 8,
+        "results": [
+          {
+            "vuln": "open-redirect",
+            "param": "next",
+            "base_url": "https://www.ejemplo.com/login?next=/cuenta",
+            "probe_url": "https://www.ejemplo.com/login?next=https%3A%2F%2Fexample.com%2Fshpb732e66f723",
+            "payload": "https://example.com/shpb732e66f723",
+            "status": "confirmed",
+            "why": "El servidor respondió 302 con Location: https://example.com/shpb732e66f723, o sea que manda al navegador a example.com, un dominio que elegimos nosotros. La redirección no se siguió.",
+            "request": "GET /login?next=https%3A%2F%2Fexample.com%2Fshpb732e66f723 HTTP/1.1\nHost: www.ejemplo.com",
+            "response": "HTTP/1.1 302 Found\nLocation: https://example.com/shpb732e66f723",
+            "snippet": "",
+            "token": "shpb732e66f723",
+            "details": {}
+          },
+          {
+            "vuln": "open-redirect",
+            "param": "url",
+            "base_url": "https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo",
+            "probe_url": "https://www.ejemplo.com/go?url=%2F%2Fexample.com%2Fshpb6e88a43587",
+            "payload": "//example.com/shpb6e88a43587",
+            "status": "not-confirmed",
+            "why": "Respondió 302 con Location: /; no apunta a example.com.",
+            "request": "GET /go?url=%2F%2Fexample.com%2Fshpb6e88a43587 HTTP/1.1\nHost: www.ejemplo.com",
+            "response": "HTTP/1.1 302 Found\nLocation: /",
+            "snippet": "",
+            "token": "shpb6e88a43587",
+            "details": {}
+          },
+          {
+            "vuln": "xss-reflected",
+            "param": "q",
+            "base_url": "https://www.ejemplo.com/buscar?q=zapatillas",
+            "probe_url": "https://www.ejemplo.com/buscar?q=shpb351be684c4%22%27%3C%3Eshpb351be684c4",
+            "payload": "shpb351be684c4\"'<>shpb351be684c4",
+            "status": "confirmed",
+            "why": "El marcador volvió en contexto html y los caracteres \"'<> llegaron sin escapar. En ese contexto alcanza con < y > para salir del texto e inyectar HTML/JS. Falta demostrar ejecución a mano (por ejemplo un print() en tu navegador) antes de reportar.",
+            "request": "GET /buscar?q=shpb351be684c4%22%27%3C%3Eshpb351be684c4 HTTP/1.1\nHost: www.ejemplo.com",
+            "response": "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8",
+            "snippet": "l><body><h1>Resultados</h1><p>Buscaste: shpb351be684c4\"'<>shpb351be684c4</p></body></html>",
+            "token": "shpb351be684c4",
+            "details": {
+              "reflected": true,
+              "context": "html",
+              "raw_chars": [
+                "\"",
+                "'",
+                "<",
+                ">"
+              ],
+              "encoded_chars": [],
+              "breaks_context": true,
+              "needed": "< y >",
+              "segment": "\"'<>",
+              "snippet": "l><body><h1>Resultados</h1><p>Buscaste: shpb351be684c4\"'<>shpb351be684c4</p></body></html>"
+            }
+          },
+          {
+            "vuln": "xss-reflected",
+            "param": "next",
+            "base_url": "https://www.ejemplo.com/login?next=/cuenta",
+            "probe_url": "https://www.ejemplo.com/login?next=shpbef76eb27b9%22%27%3C%3Eshpbef76eb27b9",
+            "payload": "shpbef76eb27b9\"'<>shpbef76eb27b9",
+            "status": "not-confirmed",
+            "why": "El marcador no volvió en la respuesta.",
+            "request": "GET /login?next=shpbef76eb27b9%22%27%3C%3Eshpbef76eb27b9 HTTP/1.1\nHost: www.ejemplo.com",
+            "response": "HTTP/1.1 302 Found\nLocation: shpbef76eb27b9\"'<>shpbef76eb27b9",
+            "snippet": "",
+            "token": "shpbef76eb27b9",
+            "details": {
+              "reflected": false
+            }
+          },
+          {
+            "vuln": "xss-reflected",
+            "param": "url",
+            "base_url": "https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo",
+            "probe_url": "https://www.ejemplo.com/go?url=shpb6d352f5ac0%22%27%3C%3Eshpb6d352f5ac0",
+            "payload": "shpb6d352f5ac0\"'<>shpb6d352f5ac0",
+            "status": "not-confirmed",
+            "why": "El marcador no volvió en la respuesta.",
+            "request": "GET /go?url=shpb6d352f5ac0%22%27%3C%3Eshpb6d352f5ac0 HTTP/1.1\nHost: www.ejemplo.com",
+            "response": "HTTP/1.1 302 Found\nLocation: /",
+            "snippet": "",
+            "token": "shpb6d352f5ac0",
+            "details": {
+              "reflected": false
+            }
+          },
+          {
+            "vuln": "ssrf",
+            "param": "next",
+            "base_url": "https://www.ejemplo.com/login?next=/cuenta",
+            "probe_url": "https://www.ejemplo.com/login?next=https%3A%2F%2Fshpbd1584acee3.c0ffee1234.oast.fun%2Fshpbd1584acee3",
+            "payload": "https://shpbd1584acee3.c0ffee1234.oast.fun/shpbd1584acee3",
+            "status": "pending-oob",
+            "why": "Se envió el callback con el token shpbd1584acee3. Buscalo en tu cliente OOB (interactsh / Collaborator): si ves una consulta DNS o HTTP con ese token desde una IP del objetivo, el servidor fue a buscar la URL y el SSRF queda confirmado. Si solo hay DNS, es un SSRF ciego de menor impacto.",
+            "request": "GET /login?next=https%3A%2F%2Fshpbd1584acee3.c0ffee1234.oast.fun%2Fshpbd1584acee3 HTTP/1.1\nHost: www.ejemplo.com",
+            "response": "HTTP/1.1 302 Found\nLocation: https://shpbd1584acee3.c0ffee1234.oast.fun/shpbd1584acee3",
+            "snippet": "",
+            "token": "shpbd1584acee3",
+            "details": {}
+          },
+          {
+            "vuln": "ssrf",
+            "param": "url",
+            "base_url": "https://www.ejemplo.com/go?url=https://www.ejemplo.com/promo",
+            "probe_url": "https://www.ejemplo.com/go?url=https%3A%2F%2Fshpb9b366f1129.c0ffee1234.oast.fun%2Fshpb9b366f1129",
+            "payload": "https://shpb9b366f1129.c0ffee1234.oast.fun/shpb9b366f1129",
+            "status": "pending-oob",
+            "why": "Se envió el callback con el token shpb9b366f1129. Buscalo en tu cliente OOB (interactsh / Collaborator): si ves una consulta DNS o HTTP con ese token desde una IP del objetivo, el servidor fue a buscar la URL y el SSRF queda confirmado. Si solo hay DNS, es un SSRF ciego de menor impacto.",
+            "request": "GET /go?url=https%3A%2F%2Fshpb9b366f1129.c0ffee1234.oast.fun%2Fshpb9b366f1129 HTTP/1.1\nHost: www.ejemplo.com",
+            "response": "HTTP/1.1 302 Found\nLocation: /",
+            "snippet": "",
+            "token": "shpb9b366f1129",
+            "details": {}
+          }
+        ],
+        "skipped": [
+          "open-redirect:callback_url (sin URL GET segura dentro del alcance)",
+          "open-redirect:target (sin URL GET segura dentro del alcance)",
+          "ssrf:callback_url (sin URL GET segura dentro del alcance)",
+          "ssrf:file (sin URL GET segura dentro del alcance)"
+        ]
       }
     }
   ]
