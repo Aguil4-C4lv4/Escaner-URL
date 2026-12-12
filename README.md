@@ -32,7 +32,35 @@ source .venv/bin/activate          # en Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Para actualizar más adelante: `git pull` dentro de la carpeta.
+### 2b. Actualizar a la última versión
+
+Cada vez que se suma algo nuevo (por ejemplo `--discover`), tu copia local no se entera sola.
+Dentro de la carpeta del repo:
+
+```bash
+git checkout main
+git pull
+source .venv/bin/activate          # en Windows: .venv\Scripts\activate
+pip install -r requirements.txt    # por si cambiaron las dependencias
+```
+
+Para confirmar que tenés la versión nueva:
+
+```bash
+python -m shadowprobe --version
+python -m shadowprobe scan --help | grep discover
+```
+
+Si el segundo comando no muestra nada, seguís con una versión vieja: revisá que estés en la
+carpeta correcta y en la rama `main` (`git branch`).
+
+### 2c. Antes de escanear: autorización
+
+Solo escaneá activos que estén **dentro del alcance de un programa** (Bugcrowd, HackerOne, un
+VDP como el de NASA) o para los que tengas **autorización por escrito del dueño**. Un sitio
+público no es un permiso. Aunque ShadowProbe no manda payloads, con `--discover` recorre unas
+40 páginas y todo queda en los logs del sitio con tu usuario en el User-Agent. Leé el brief y
+copiá el alcance y las exclusiones tal cual al `scope.txt`.
 
 ### 3. Armar el archivo de alcance (`scope.txt`)
 
@@ -265,6 +293,8 @@ para la próxima fase y, mientras tanto, a mano y dentro de las reglas del progr
 
 | Mensaje | Qué hacer |
 |---|---|
+| `error: unrecognized arguments: --discover` (u otra opción nueva) | Tenés una versión vieja. Seguí el paso 2b: `git checkout main && git pull`. |
+| `ModuleNotFoundError: No module named 'httpx'` | No activaste el entorno virtual o faltan dependencias: `source .venv/bin/activate` y `pip install -r requirements.txt`. |
 | `[scope] salteado, fuera de alcance` | El host de la URL no coincide con ninguna regla de `scope.txt`. Ojo que `*.ejemplo.com` no incluye `ejemplo.com`. |
 | `[error] no se pudo conectar` | El sitio no responde, el DNS no resuelve o hay un firewall. Probá con `curl -I <url>`. |
 | `[scope] redirección fuera de alcance no seguida` | El sitio redirige a otro dominio que no está en tu alcance. Es intencional. |
