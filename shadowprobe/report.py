@@ -94,6 +94,48 @@ def _discovery_md(d: dict) -> list[str]:
     return out
 
 
+VERDICT_LABEL = {
+    "confirmed": "CONFIRMADO",
+    "likely": "probable",
+    "pending-oob": "pendiente OOB",
+    "not-confirmed": "no confirmado",
+    "not-tested": "no probado",
+    "error": "error",
+}
+
+
+def _verification_md(v: dict) -> list[str]:
+    out = ["### Verificación (Fase 3)", ""]
+    results = v.get("results", [])
+    out.append(f"- Pruebas: {len(results)} · requests: {v.get('requests_sent', 0)}")
+    if (v.get("options") or {}).get("oob_url"):
+        out.append(f"- Endpoint OOB: `{v['options']['oob_url']}`")
+    out.append("")
+    if not results:
+        return out + ["No había candidatos para probar.", ""]
+    out += ["| Resultado | Clase | Parámetro | Payload |", "|---|---|---|---|"]
+    for r in results:
+        out.append(
+            f"| {VERDICT_LABEL.get(r['status'], r['status'])} | {TAG_LABEL.get(r['vuln'], r['vuln'])} | "
+            f"`{_md_escape(r['param'])}` | `{_md_escape(r['payload'])}` |"
+        )
+    out.append("")
+    pending = [r for r in results if r["status"] == "pending-oob"]
+    if pending:
+        out += ["#### Tokens OOB para cruzar con tu cliente", ""]
+        out += [f"- `{r['token']}` -> `{_md_escape(r['param'])}` en `{_md_escape(r['base_url'])}`" for r in pending]
+        out.append("")
+    for r in results:
+        if r["status"] not in ("confirmed", "likely"):
+            continue
+        out += [f"#### Evidencia: {TAG_LABEL.get(r['vuln'], r['vuln'])} en `{_md_escape(r['param'])}`", ""]
+        out += [f"**Por qué cuenta:** {r['why']}", "", "Request:", "", "```http", r["request"], "```", ""]
+        out += ["Respuesta:", "", "```http", r["response"], "```", ""]
+        if r.get("snippet"):
+            out += ["Fragmento:", "", "```html", r["snippet"], "```", ""]
+    return out
+
+
 def to_markdown(reports: list[dict]) -> str:
     out: list[str] = ["# Reporte ShadowProbe", ""]
     out.append(
@@ -127,6 +169,8 @@ def to_markdown(reports: list[dict]) -> str:
 
         if rep.get("discovery"):
             out += _discovery_md(rep["discovery"])
+        if rep.get("verification"):
+            out += _verification_md(rep["verification"])
 
         out += ["### Hallazgos", ""]
         if not rep["findings"]:
