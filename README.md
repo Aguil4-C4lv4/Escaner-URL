@@ -137,6 +137,9 @@ severidad.
 > escrito del dueño. Antes de mandar nada, el escáner te pregunta si tenés autorización y tenés
 > que escribir `SI`. Si respondés otra cosa, no se envía ninguna request.
 
+> **Guía detallada por vulnerabilidad** (XSS, SSRF y open redirect, con la confirmación a mano
+> y qué poner en el reporte): [docs/guia-verify.md](docs/guia-verify.md).
+
 **Paso 1: preparar un endpoint OOB (solo si querés probar SSRF).** Usá uno tuyo:
 
 - interactsh: instalá el cliente (`go install -v github.com/projectdiscovery/interactsh/cmd/interactsh-client@latest`),
