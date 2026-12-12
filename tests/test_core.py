@@ -280,3 +280,10 @@ def test_cli_writes_html(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "SafeClient", fake_client)
     assert main(["scan", "https://www.ejemplo.com/", "--scope", str(scope), "--no-tls", "--html", str(out)]) == 0
     assert "PHPSESSID" in out.read_text(encoding="utf-8")
+
+
+def test_scope_accepts_full_urls():
+    scope = Scope.from_lines(["http://www.ejemplo.com", "https://api.ejemplo.com:8443/v1", "!https://x.ejemplo.com/"])
+    assert scope.allows_url("http://www.ejemplo.com/login")
+    assert scope.allows_url("https://api.ejemplo.com/")
+    assert not scope.allows_url("https://ejemplo.com/")

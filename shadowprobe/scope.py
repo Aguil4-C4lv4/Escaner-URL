@@ -7,6 +7,7 @@ Formato del archivo de alcance (una regla por línea):
 
     # comentario
     api.ejemplo.com        -> solo ese host
+    https://api.ejemplo.com/v1 -> también vale: se toma solo el host
     *.ejemplo.com          -> cualquier subdominio de ejemplo.com (no el apex)
     !legacy.ejemplo.com    -> exclusión (gana siempre)
     !*.dev.ejemplo.com     -> exclusión con comodín
@@ -24,7 +25,12 @@ class OutOfScopeError(Exception):
 
 
 def _normalize_host(host: str) -> str:
-    return host.strip().lower().rstrip(".")
+    host = host.strip().lower()
+    # Acepta también URLs completas (https://host/ruta) y host:puerto.
+    if "://" in host:
+        host = host.split("://", 1)[1]
+    host = host.split("/", 1)[0].split(":", 1)[0]
+    return host.rstrip(".")
 
 
 def _matches(host: str, pattern: str) -> bool:
