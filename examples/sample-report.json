@@ -1,0 +1,441 @@
+{
+  "reports": [
+    {
+      "tool": "ShadowProbe",
+      "version": "0.2.0",
+      "target": "http://app.ejemplo.com/",
+      "started_at": "2026-12-12T02:56:41.543001+00:00",
+      "finished_at": "2026-12-12T02:56:41.546052+00:00",
+      "response": {
+        "final_url": "https://app.ejemplo.com/",
+        "status": 200,
+        "http_version": "HTTP/1.1",
+        "security_headers": [
+          {
+            "name": "Strict-Transport-Security",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Content-Security-Policy",
+            "present": true,
+            "value": "script-src 'self' 'unsafe-inline' https:"
+          },
+          {
+            "name": "X-Frame-Options",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "X-Content-Type-Options",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Referrer-Policy",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Permissions-Policy",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Cross-Origin-Opener-Policy",
+            "present": false,
+            "value": null
+          }
+        ],
+        "cookies": [
+          {
+            "name": "PHPSESSID",
+            "secure": false,
+            "httponly": false,
+            "samesite": null,
+            "raw": "PHPSESSID=abc123; path=/"
+          },
+          {
+            "name": "lang",
+            "secure": true,
+            "httponly": false,
+            "samesite": "Lax",
+            "raw": "lang=es; Path=/; Secure; SameSite=Lax"
+          }
+        ],
+        "headers": {
+          "content-type": "text/html; charset=utf-8",
+          "server": "Apache/2.4.49 (Unix)",
+          "x-powered-by": "PHP/7.4.3",
+          "content-security-policy": "script-src 'self' 'unsafe-inline' https:",
+          "set-cookie": "PHPSESSID=abc123; path=/, lang=es; Path=/; Secure; SameSite=Lax",
+          "content-length": "148"
+        },
+        "redirect_chain": [
+          {
+            "url": "http://app.ejemplo.com/",
+            "status": 301,
+            "location": "https://app.ejemplo.com/"
+          },
+          {
+            "url": "https://app.ejemplo.com/",
+            "status": 200,
+            "location": null
+          }
+        ],
+        "redirect_blocked_out_of_scope": null
+      },
+      "tls": {
+        "host": "app.ejemplo.com",
+        "port": 443,
+        "version": "TLSv1.3",
+        "cipher": "TLS_AES_256_GCM_SHA384",
+        "verified": true,
+        "days_left": 74,
+        "issuer": "Let's Encrypt",
+        "san": [
+          "app.ejemplo.com"
+        ],
+        "legacy_protocols": {
+          "TLSv1": false,
+          "TLSv1.1": false
+        }
+      },
+      "technologies": [
+        {
+          "name": "Apache",
+          "version": "2.4.49",
+          "sources": [
+            "header server"
+          ]
+        },
+        {
+          "name": "jQuery",
+          "version": null,
+          "sources": [
+            "html"
+          ]
+        },
+        {
+          "name": "PHP",
+          "version": "7.4.3",
+          "sources": [
+            "header x-powered-by",
+            "cookie PHPSESSID"
+          ]
+        },
+        {
+          "name": "WordPress",
+          "version": "6.4.2",
+          "sources": [
+            "html"
+          ]
+        }
+      ],
+      "findings": [
+        {
+          "id": "csp-unsafe-inline",
+          "title": "CSP permite scripts inline (script-src 'unsafe-inline')",
+          "severity": "low",
+          "category": "headers",
+          "description": "Con 'unsafe-inline' y sin nonces/hashes, la CSP no frena un XSS reflejado o almacenado: cualquier <script> o handler inyectado se ejecuta.",
+          "evidence": [
+            "Content-Security-Policy: script-src 'self' 'unsafe-inline' https:"
+          ],
+          "recommendation": "Reemplazar 'unsafe-inline' por nonces o hashes.",
+          "vrt": "Server Security Misconfiguration > Content Security Policy",
+          "reportable_alone": false,
+          "note": "Clave para justificar severidad si encontrás un XSS: la CSP no lo mitiga."
+        },
+        {
+          "id": "csp-wildcard-source",
+          "title": "CSP con fuentes demasiado amplias en script-src",
+          "severity": "low",
+          "category": "headers",
+          "description": "Fuentes como * , https: o data: permiten cargar scripts desde cualquier origen y anulan la protección contra XSS.",
+          "evidence": [
+            "Content-Security-Policy: script-src 'self' 'unsafe-inline' https:",
+            "fuentes amplias: https:"
+          ],
+          "recommendation": "Restringir a orígenes concretos o usar nonces con 'strict-dynamic'.",
+          "vrt": "Server Security Misconfiguration > Content Security Policy",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "cookie-flags-PHPSESSID",
+          "title": "Cookie 'PHPSESSID' sin Secure, HttpOnly, SameSite",
+          "severity": "low",
+          "category": "cookies",
+          "description": "Parece una cookie de sesión: sin HttpOnly, un XSS puede robarla directamente.",
+          "evidence": [
+            "Set-Cookie: PHPSESSID=abc123; path=/"
+          ],
+          "recommendation": "Setear Secure; HttpOnly; SameSite=Lax (o Strict) en cookies sensibles.",
+          "vrt": "Server Security Misconfiguration > Missing Secure or HTTPOnly Cookie Flag",
+          "reportable_alone": false,
+          "note": "Útil para subir el impacto de un XSS (robo de sesión). Solo, suele ser N/A."
+        },
+        {
+          "id": "hsts-missing",
+          "title": "Falta Strict-Transport-Security",
+          "severity": "info",
+          "category": "headers",
+          "description": "Sin HSTS un atacante en la red puede forzar el primer acceso por HTTP (SSL stripping).",
+          "evidence": [],
+          "recommendation": "Strict-Transport-Security: max-age=31536000; includeSubDomains",
+          "vrt": "Server Security Misconfiguration > Lack of Security Headers > Strict-Transport-Security",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "csp-no-object-src",
+          "title": "CSP sin object-src",
+          "severity": "info",
+          "category": "headers",
+          "description": "Sin object-src ni default-src se pueden cargar plugins (<object>/<embed>).",
+          "evidence": [
+            "Content-Security-Policy: script-src 'self' 'unsafe-inline' https:"
+          ],
+          "recommendation": "Agregar object-src 'none'.",
+          "vrt": "Server Security Misconfiguration > Content Security Policy",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "csp-no-base-uri",
+          "title": "CSP sin base-uri",
+          "severity": "info",
+          "category": "headers",
+          "description": "Sin base-uri, una inyección de HTML puede meter <base href> y redirigir scripts relativos a un dominio del atacante (incluso con nonces).",
+          "evidence": [
+            "Content-Security-Policy: script-src 'self' 'unsafe-inline' https:"
+          ],
+          "recommendation": "Agregar base-uri 'none' o 'self'.",
+          "vrt": "Server Security Misconfiguration > Content Security Policy",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "clickjacking-unprotected",
+          "title": "Sin protección contra framing (X-Frame-Options / frame-ancestors)",
+          "severity": "info",
+          "category": "headers",
+          "description": "La página puede embeberse en un iframe ajeno. Solo es reportable si hay una acción sensible de un clic (cambiar email, borrar cuenta, aprobar OAuth).",
+          "evidence": [],
+          "recommendation": "Agregar frame-ancestors 'self' en la CSP o X-Frame-Options: DENY.",
+          "vrt": "Server Security Misconfiguration > Clickjacking > Non-Sensitive Action",
+          "reportable_alone": false,
+          "note": "Armá un PoC con una acción sensible concreta; sin eso es N/A."
+        },
+        {
+          "id": "nosniff-missing",
+          "title": "Falta X-Content-Type-Options: nosniff",
+          "severity": "info",
+          "category": "headers",
+          "description": "El navegador puede interpretar respuestas con otro tipo MIME (MIME sniffing).",
+          "evidence": [],
+          "recommendation": "X-Content-Type-Options: nosniff",
+          "vrt": "Server Security Misconfiguration > Lack of Security Headers > X-Content-Type-Options",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "referrer-policy-missing",
+          "title": "Falta Referrer-Policy",
+          "severity": "info",
+          "category": "headers",
+          "description": "Sin política explícita, el navegador usa strict-origin-when-cross-origin. Revisá si hay tokens en la URL que puedan filtrarse por Referer.",
+          "evidence": [],
+          "recommendation": "Referrer-Policy: strict-origin-when-cross-origin (o no-referrer).",
+          "vrt": "Server Security Misconfiguration > Lack of Security Headers > Referrer-Policy",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "disclosure-server",
+          "title": "Divulgación de tecnología/versión en server",
+          "severity": "info",
+          "category": "disclosure",
+          "description": "La cabecera expone software y versión. Sirve para buscar CVEs de esa versión; por sí sola casi nunca se acepta.",
+          "evidence": [
+            "server: Apache/2.4.49 (Unix)"
+          ],
+          "recommendation": "Ocultar banners y versiones en las cabeceras.",
+          "vrt": "Server Security Misconfiguration > Fingerprinting/Banner Disclosure",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "disclosure-x-powered-by",
+          "title": "Divulgación de tecnología/versión en x-powered-by",
+          "severity": "info",
+          "category": "disclosure",
+          "description": "La cabecera expone software y versión. Sirve para buscar CVEs de esa versión; por sí sola casi nunca se acepta.",
+          "evidence": [
+            "x-powered-by: PHP/7.4.3"
+          ],
+          "recommendation": "Ocultar banners y versiones en las cabeceras.",
+          "vrt": "Server Security Misconfiguration > Fingerprinting/Banner Disclosure",
+          "reportable_alone": false,
+          "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
+        },
+        {
+          "id": "cookie-flags-lang",
+          "title": "Cookie 'lang' sin HttpOnly",
+          "severity": "info",
+          "category": "cookies",
+          "description": "Faltan flags recomendados en la cookie.",
+          "evidence": [
+            "Set-Cookie: lang=es; Path=/; Secure; SameSite=Lax"
+          ],
+          "recommendation": "Setear Secure; HttpOnly; SameSite=Lax (o Strict) en cookies sensibles.",
+          "vrt": "Server Security Misconfiguration > Missing Secure or HTTPOnly Cookie Flag",
+          "reportable_alone": false,
+          "note": "Útil para subir el impacto de un XSS (robo de sesión). Solo, suele ser N/A."
+        }
+      ],
+      "summary": {
+        "risk_score": 24,
+        "by_severity": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 3,
+          "info": 9
+        },
+        "reportable_alone": 0,
+        "requests_sent": 2
+      },
+      "log": [
+        "[init] objetivo http://app.ejemplo.com/",
+        "[http] 301 http://app.ejemplo.com/ -> https://app.ejemplo.com/",
+        "[http] 200 https://app.ejemplo.com/",
+        "[passive] 12 observaciones, 4 tecnologías",
+        "[tls] TLSv1.3",
+        "[done] 2 requests HTTP enviados"
+      ]
+    },
+    {
+      "tool": "ShadowProbe",
+      "version": "0.2.0",
+      "target": "https://www.ejemplo.com/",
+      "started_at": "2026-12-12T02:56:41.546133+00:00",
+      "finished_at": "2026-12-12T02:56:41.546637+00:00",
+      "response": {
+        "final_url": "https://www.ejemplo.com/",
+        "status": 200,
+        "http_version": "HTTP/1.1",
+        "security_headers": [
+          {
+            "name": "Strict-Transport-Security",
+            "present": true,
+            "value": "max-age=63072000; includeSubDomains"
+          },
+          {
+            "name": "Content-Security-Policy",
+            "present": true,
+            "value": "default-src 'self'; script-src 'nonce-r4nd' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"
+          },
+          {
+            "name": "X-Frame-Options",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "X-Content-Type-Options",
+            "present": true,
+            "value": "nosniff"
+          },
+          {
+            "name": "Referrer-Policy",
+            "present": true,
+            "value": "no-referrer"
+          },
+          {
+            "name": "Permissions-Policy",
+            "present": false,
+            "value": null
+          },
+          {
+            "name": "Cross-Origin-Opener-Policy",
+            "present": false,
+            "value": null
+          }
+        ],
+        "cookies": [],
+        "headers": {
+          "content-type": "text/html",
+          "strict-transport-security": "max-age=63072000; includeSubDomains",
+          "content-security-policy": "default-src 'self'; script-src 'nonce-r4nd' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'",
+          "x-content-type-options": "nosniff",
+          "referrer-policy": "no-referrer",
+          "server": "cloudflare",
+          "cf-ray": "8a1b2c3d4e5f-EZE",
+          "content-length": "59"
+        },
+        "redirect_chain": [
+          {
+            "url": "https://www.ejemplo.com/",
+            "status": 200,
+            "location": null
+          }
+        ],
+        "redirect_blocked_out_of_scope": null
+      },
+      "tls": {
+        "host": "www.ejemplo.com",
+        "port": 443,
+        "version": "TLSv1.3",
+        "cipher": "TLS_AES_256_GCM_SHA384",
+        "verified": true,
+        "days_left": 74,
+        "issuer": "Let's Encrypt",
+        "san": [
+          "www.ejemplo.com"
+        ],
+        "legacy_protocols": {
+          "TLSv1": false,
+          "TLSv1.1": false
+        }
+      },
+      "technologies": [
+        {
+          "name": "Cloudflare",
+          "version": null,
+          "sources": [
+            "header server",
+            "header cf-ray"
+          ]
+        },
+        {
+          "name": "Next.js",
+          "version": null,
+          "sources": [
+            "html"
+          ]
+        }
+      ],
+      "findings": [],
+      "summary": {
+        "risk_score": 0,
+        "by_severity": {
+          "critical": 0,
+          "high": 0,
+          "medium": 0,
+          "low": 0,
+          "info": 0
+        },
+        "reportable_alone": 0,
+        "requests_sent": 1
+      },
+      "log": [
+        "[init] objetivo https://www.ejemplo.com/",
+        "[http] 200 https://www.ejemplo.com/",
+        "[passive] 0 observaciones, 2 tecnologías",
+        "[tls] TLSv1.3",
+        "[done] 1 requests HTTP enviados"
+      ]
+    }
+  ]
+}

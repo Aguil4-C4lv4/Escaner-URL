@@ -1,0 +1,210 @@
+# ShadowProbe
+
+Escáner **pasivo y no destructivo** para bug bounty. Le pasás una URL y te devuelve un
+expediente con todo lo que se puede saber del sitio mirando sus respuestas normales:
+redirecciones, cabeceras de seguridad, política CSP, cookies, TLS y tecnologías con versión.
+Cada observación viene explicada, con su categoría VRT de Bugcrowd y un aviso de si se puede
+reportar sola o sirve como pista para encadenar con otro bug.
+
+> **Usalo solo contra activos que estén dentro del alcance de un programa que te autorice**
+> (o con autorización por escrito del dueño). Leé el brief: muchos programas piden un
+> User-Agent o cabecera con tu usuario y un límite de requests por segundo.
+
+---
+
+## Paso a paso
+
+### 1. Requisitos
+
+- Python 3.10 o más nuevo (`python3 --version`)
+- git
+
+### 2. Descargar e instalar
+
+```bash
+git clone https://github.com/Aguil4-C4lv4/Escaner-URL
+cd Escaner-URL
+python3 -m venv .venv
+source .venv/bin/activate          # en Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+Para actualizar más adelante: `git pull` dentro de la carpeta.
+
+### 3. Armar el archivo de alcance (`scope.txt`)
+
+El escáner **no toca nada que no esté en este archivo**. Copiá lo que dice el brief del
+programa, una regla por línea:
+
+```
+# Hosts permitidos
+www.ejemplo.com
+*.ejemplo.com              # cualquier subdominio (no incluye ejemplo.com a secas)
+https://api.ejemplo.com/v1 # también vale una URL: se toma solo el host
+
+# Exclusiones: empiezan con ! y siempre ganan
+!legacy.ejemplo.com
+!*.dev.ejemplo.com
+```
+
+Hay un modelo en `examples/scope.example.txt`.
+
+### 4. Correr el escaneo
+
+```bash
+python -m shadowprobe scan https://www.ejemplo.com \
+  --scope scope.txt \
+  --handle tu_usuario \
+  --html reporte.html --json reporte.json --md reporte.md
+```
+
+| Opción | Para qué sirve |
+|---|---|
+| `--scope` | Archivo de alcance. **Obligatorio**. |
+| `--handle` | Tu usuario de Bugcrowd/H1. Se agrega al User-Agent para que el programa te identifique. |
+| `--rate` | Requests por segundo (por defecto 2). Bajalo si el brief lo pide. |
+| `-H "Nombre: valor"` | Cabecera extra, por ejemplo `-H "X-Bugcrowd-Research: tu_usuario"`. |
+| `-i urls.txt` | Escanear varias URLs (una por línea). Las que estén fuera de alcance se saltean. |
+| `--no-tls` | No inspeccionar TLS. |
+| `--html` / `--json` / `--md` | Formatos de salida. |
+| `--timeout` | Segundos de espera por request (por defecto 15). |
+
+En la terminal vas a ver la bitácora y un resumen por URL con la cantidad de hallazgos por
+severidad.
+
+### 5. Leer el expediente
+
+Abrí `reporte.html` con doble clic (o `firefox reporte.html`). Es un archivo autocontenido:
+no necesita servidor ni otros archivos. Tiene estas secciones:
+
+1. **Resumen**: URL final, código HTTP, puntaje de riesgo orientativo y conteo por severidad.
+2. **Respuesta HTTP**: la cadena de redirecciones paso a paso.
+3. **Cabeceras de seguridad**: cuáles están y cuáles faltan, más todas las cabeceras crudas.
+4. **Cookies**: flags Secure, HttpOnly y SameSite de cada una.
+5. **TLS**: versión, cifrado, certificado, vencimiento y protocolos viejos.
+6. **Tecnologías**: qué software se detectó y con qué versión.
+7. **Hallazgos**: cada observación con evidencia, recomendación, VRT y si es reportable sola.
+   Se pueden filtrar por severidad.
+8. **Bitácora**: lo que hizo el escáner.
+
+El botón **Imprimir / PDF** sirve para guardarlo. `reporte.md` tiene lo mismo en Markdown,
+cómodo para copiar partes a un reporte, y `reporte.json` sirve para procesarlo con otras
+herramientas o abrirlo en `index.html` (arrastrándolo).
+
+> El navegador no puede escanear otros dominios por su cuenta (CORS no deja leer cabeceras
+> ajenas), por eso el análisis lo hace siempre el CLI y la página solo lo muestra.
+
+---
+
+## Qué escanea y qué se busca con cada cosa
+
+El escáner hace una o pocas requests GET normales (como un navegador) y analiza la respuesta.
+No envía payloads ni intenta explotar nada. La idea es mapear la superficie y encontrar
+**debilidades de configuración** que te digan dónde vale la pena buscar a mano.
+
+### Transporte y redirecciones
+
+- **Qué mira:** si el sitio responde por HTTP sin redirigir a HTTPS y por dónde pasa cada
+  redirección. Las redirecciones que salen del alcance se anotan pero no se siguen.
+- **Qué se busca:** login o datos sensibles viajando en texto plano, y redirecciones raras
+  (otros dominios, parámetros en la URL) que después conviene revisar a mano por si hay un
+  open redirect.
+
+### Cabeceras de seguridad
+
+| Cabecera | Qué protege | Qué significa que falte |
+|---|---|---|
+| `Strict-Transport-Security` (HSTS) | Obliga al navegador a usar siempre HTTPS. | Un atacante en la misma red puede forzar el primer acceso por HTTP (SSL stripping). También se avisa si `max-age` es corto. |
+| `Content-Security-Policy` (CSP) | Limita de dónde se pueden cargar y ejecutar scripts. | Si aparece un XSS, nada en el navegador lo frena. |
+| `X-Frame-Options` / `frame-ancestors` | Impide que la página se meta en un iframe ajeno. | Posible clickjacking. Solo paga si hay una acción sensible de un clic (cambiar email, borrar cuenta, aprobar OAuth). |
+| `X-Content-Type-Options: nosniff` | Evita que el navegador "adivine" el tipo de archivo. | Un archivo subido podría interpretarse como HTML o JS. |
+| `Referrer-Policy` | Controla qué URL se filtra al navegar a otros sitios. | Si hay tokens en la URL (reset de contraseña, sesiones), podrían filtrarse por la cabecera Referer. |
+| `Permissions-Policy`, `Cross-Origin-Opener-Policy` | Restringen APIs del navegador y el aislamiento entre ventanas. | Se muestran en el expediente como información de contexto. |
+
+**Ojo:** la falta de cabeceras **casi nunca se acepta sola** en Bugcrowd (suele ser P5 o N/A).
+El escáner lo marca como "pista / encadenar": te sirve para justificar más impacto cuando
+encontrás otro bug.
+
+### Análisis de la CSP
+
+Cuando hay CSP, el escáner la desarma directiva por directiva y busca:
+
+- `'unsafe-inline'` sin nonces ni hashes: cualquier `<script>` inyectado se ejecuta, así que la
+  CSP no mitiga un XSS.
+- `'unsafe-eval'`: habilita `eval()`, útil para gadgets de XSS en frameworks.
+- Fuentes demasiado amplias (`*`, `https:`, `data:`, `blob:`): permiten cargar scripts de
+  cualquier lado.
+- Falta de `object-src` (se pueden cargar plugins) y de `base-uri` (una inyección de HTML puede
+  meter `<base href>` y redirigir los scripts relativos a un dominio del atacante).
+- Política solo en modo `report-only`: existe pero no bloquea nada.
+
+**Qué se busca:** saber de antemano si un XSS que encuentres va a poder ejecutarse, y tener el
+argumento para subir la severidad en el reporte.
+
+### Cookies
+
+- **Qué mira:** cada `Set-Cookie` y sus flags `Secure`, `HttpOnly` y `SameSite`. Marca más
+  fuerte las que parecen de sesión (nombres con `sess`, `sid`, `auth`, `token`, `jwt`...).
+- **Qué se busca:** una cookie de sesión sin `HttpOnly` significa que un XSS puede robar la
+  sesión y tomar la cuenta (eso convierte un XSS medio en uno alto). Sin `SameSite`, revisá si
+  hay acciones vulnerables a CSRF. Sin `Secure`, la cookie puede viajar por HTTP.
+
+### TLS
+
+- **Qué mira:** versión negociada, cifrado, si el certificado valida, emisor, vencimiento, SAN
+  (los otros dominios que cubre el certificado) y si acepta TLS 1.0 / 1.1.
+- **Qué se busca:** certificados inválidos o vencidos y protocolos obsoletos. Muchos programas
+  excluyen TLS del alcance, pero los **SAN son oro para reconocimiento**: te muestran otros
+  subdominios del mismo dueño (verificá que estén en scope antes de tocarlos).
+
+### Tecnologías (fingerprint)
+
+- **Qué mira:** cabeceras como `Server` y `X-Powered-By`, nombres de cookies (`PHPSESSID`,
+  `JSESSIONID`, `laravel_session`...), el meta `generator` y marcas en el HTML (WordPress,
+  Drupal, Next.js, Angular, React, jQuery...). Saca la versión cuando está visible.
+- **Qué se busca:** con la versión exacta podés buscar CVEs conocidos de ese software y
+  enfocarte en las vulnerabilidades típicas del framework (por ejemplo, plugins en WordPress o
+  endpoints de debug en Laravel). La divulgación de versiones sola no paga; el CVE explotable sí.
+
+### Severidad y puntaje
+
+- Cada hallazgo tiene severidad (`info`, `low`, `medium`, `high`, `critical`) y una categoría
+  **VRT sugerida** de Bugcrowd para que sepas cómo clasificarlo.
+- El **puntaje de riesgo** suma pesos por severidad. Es orientativo: lo que define si algo se
+  paga es el impacto que puedas demostrar con una prueba de concepto.
+- **"Reportable solo" vs "pista / encadenar":** te avisa cuáles se suelen cerrar como N/A para
+  que no quemes reportes.
+
+---
+
+## Barandas de seguridad
+
+- **Alcance obligatorio:** sin `--scope` no corre. Todo host que no esté permitido se descarta y
+  las exclusiones siempre ganan. Las redirecciones que salen del alcance no se siguen.
+- **Solo métodos seguros:** GET, HEAD y OPTIONS. Cualquier otro método se bloquea en el código.
+- **Rate limit:** 2 requests por segundo por defecto.
+- **Identificable:** User-Agent `ShadowProbe/x.y (...) bugcrowd:<handle>`.
+
+## Problemas comunes
+
+| Mensaje | Qué hacer |
+|---|---|
+| `[scope] salteado, fuera de alcance` | El host de la URL no coincide con ninguna regla de `scope.txt`. Ojo que `*.ejemplo.com` no incluye `ejemplo.com`. |
+| `[error] no se pudo conectar` | El sitio no responde, el DNS no resuelve o hay un firewall. Probá con `curl -I <url>`. |
+| `[scope] redirección fuera de alcance no seguida` | El sitio redirige a otro dominio que no está en tu alcance. Es intencional. |
+| TLS con error | Puede ser un certificado inválido (eso mismo es un hallazgo) o que el puerto 443 esté cerrado. |
+
+## Próximas fases
+
+- Descubrimiento: crawl liviano dentro del alcance, robots/sitemap/security.txt, endpoints en
+  JS y clasificación de parámetros candidatos a SSRF, open redirect y XSS.
+- Chequeos activos de bajo impacto: reflejo con marcador inofensivo, open redirect, CORS,
+  archivos expuestos y SSRF solo contra un endpoint OOB propio.
+
+## Para desarrollo
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest                 # tests
+python tools/build_index.py      # regenera index.html si cambiás shadowprobe/viewer.html
+```

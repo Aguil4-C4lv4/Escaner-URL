@@ -1,0 +1,6 @@
+# Alcance de ejemplo. Copialo y completalo con lo que dice el brief del programa.
+# Una regla por línea. Las exclusiones (!) siempre ganan.
+www.ejemplo.com
+*.ejemplo.com
+!legacy.ejemplo.com
+!*.dev.ejemplo.com
