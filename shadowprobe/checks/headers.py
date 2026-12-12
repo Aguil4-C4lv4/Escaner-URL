@@ -7,7 +7,7 @@ import re
 from ..findings import Finding
 
 NA_NOTE = (
-    "Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. "
+    "Por sí solo, esto suele cerrarse como informativo o N/A. "
     "Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."
 )
 

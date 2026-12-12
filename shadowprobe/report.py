@@ -3,10 +3,44 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
+
+VIEWER_TEMPLATE = Path(__file__).with_name("viewer.html")
+REPORT_SLOT = '<script type="application/json" id="datosReporte">null</script>'
+SAMPLE_SLOT = '<script type="application/json" id="datosEjemplo">null</script>'
 
 
 def to_json(reports: list[dict]) -> str:
     return json.dumps({"reports": reports}, indent=2, ensure_ascii=False)
+
+
+def _json_for_script(data) -> str:
+    # "<" escapado evita que un valor del sitio escaneado cierre el <script> (</script>).
+    return (
+        json.dumps(data, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def render_viewer(reports: list[dict] | None = None, sample: dict | None = None) -> str:
+    """Devuelve el visor HTML autocontenido, con el reporte y/o el ejemplo incrustados."""
+    html = VIEWER_TEMPLATE.read_text(encoding="utf-8")
+    if reports is not None:
+        html = html.replace(
+            REPORT_SLOT,
+            REPORT_SLOT.replace(">null<", ">" + _json_for_script({"reports": reports}) + "<"),
+        )
+    if sample is not None:
+        html = html.replace(
+            SAMPLE_SLOT, SAMPLE_SLOT.replace(">null<", ">" + _json_for_script(sample) + "<")
+        )
+    return html
+
+
+def to_html(reports: list[dict]) -> str:
+    return render_viewer(reports=reports)
 
 
 def _md_escape(text: str) -> str:

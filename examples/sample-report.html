@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShadowProbe | Expediente de reconocimiento</title>
+<style>
+:root {
+  --desk: #2b241b;
+  --manila: #cfa863;
+  --manila-dark: #a47f3c;
+  --paper: #f4e8d0;
+  --paper-deep: #e8d8b4;
+  --field: #fbf3df;
+  --ink: #2a2318;
+  --ink-soft: #5c4e39;
+  --rule: #b9a47c;
+  --stamp: #a41e1e;
+  --ok: #2c5c2c;
+  --warn: #8a5a00;
+  --f-type: "Courier New", Courier, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--f-type);
+  font-size: 15px;
+  line-height: 1.55;
+  padding: 34px 16px 48px;
+}
+.folder {
+  max-width: 980px; margin: 0 auto; position: relative;
+  background: repeating-linear-gradient(92deg, transparent 0 7px, rgba(90,60,10,.05) 7px 8px), linear-gradient(180deg, var(--manila), var(--manila-dark));
+  border: 1px solid #7d5f27; border-radius: 3px 14px 3px 3px;
+  padding: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.55);
+}
+.tab {
+  position: absolute; top: -22px; left: 22px; height: 22px;
+  background: var(--manila); border: 1px solid #7d5f27; border-bottom: 0; border-radius: 8px 8px 0 0;
+  padding: 3px 16px 0; font-size: 12px; font-weight: bold; letter-spacing: .12em; color: #4d3a14;
+}
+.paper {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(150,110,50,.14), transparent 45%),
+    radial-gradient(ellipse at 90% 96%, rgba(120,85,35,.18), transparent 50%),
+    repeating-linear-gradient(0deg, transparent 0 3px, rgba(120,95,50,.035) 3px 4px),
+    var(--paper);
+  border: 1px solid var(--rule);
+  padding: 30px clamp(16px, 5vw, 44px) 26px;
+  box-shadow: inset 0 0 60px rgba(125,90,35,.22);
+  position: relative;
+}
+header { position: relative; border-bottom: 3px double var(--ink); padding-bottom: 14px; margin-bottom: 22px; padding-right: 150px; }
+.meta { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-soft); }
+h1 { font-size: clamp(22px, 4vw, 30px); line-height: 1.2; margin: 8px 0 6px; text-transform: uppercase; letter-spacing: .05em; }
+header p { margin: 0; max-width: 60ch; font-size: 14px; }
+.stamp {
+  position: absolute; top: -18px; right: -10px; width: 140px; height: 140px;
+  transform: rotate(8deg); opacity: .85; mix-blend-mode: multiply; color: var(--stamp);
+}
+h2 {
+  font-size: 15px; text-transform: uppercase; letter-spacing: .12em; margin: 30px 0 10px;
+  padding-bottom: 4px; border-bottom: 1px solid var(--ink);
+  display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+h2 small { font-size: 12px; letter-spacing: .06em; color: var(--ink-soft); font-weight: normal; }
+p { margin: 0 0 10px; }
+.ayuda { font-size: 13px; color: var(--ink-soft); }
+code, .mono { font-family: var(--f-type); background: var(--paper-deep); padding: 1px 5px; overflow-wrap: anywhere; }
+pre {
+  margin: 6px 0 10px; padding: 10px 12px; background: var(--field); border-left: 3px solid var(--ink);
+  font-family: var(--f-type); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.carga { display: grid; gap: 12px; }
+.drop {
+  border: 2px dashed var(--ink-soft); background: var(--field); padding: 18px; text-align: center;
+  display: grid; gap: 10px; justify-items: center;
+}
+.drop.over { border-color: var(--stamp); background: #fff6e3; }
+.acciones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+button, .boton {
+  font: inherit; font-weight: bold; text-transform: uppercase; letter-spacing: .1em; font-size: 13px;
+  padding: 8px 16px; cursor: pointer; border: 2px solid var(--ink); border-radius: 2px;
+  background: var(--ink); color: var(--paper);
+}
+button:hover, .boton:hover { background: #40362a; }
+button.sec, .boton.sec { background: transparent; color: var(--ink); }
+button.sec:hover, .boton.sec:hover { background: var(--paper-deep); }
+button.rojo { background: var(--stamp); border-color: var(--stamp); color: #fff; }
+input[type=file] { font: inherit; font-size: 13px; max-width: 100%; }
+select { font: inherit; background: var(--field); border: 0; border-bottom: 2px solid var(--ink); padding: 6px 8px; max-width: 100%; }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
+.msg { font-size: 13.5px; }
+.msg.error { color: var(--stamp); font-weight: bold; }
+.ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.dato { border: 1px solid var(--rule); background: rgba(251,243,223,.7); padding: 8px 10px; min-width: 0; }
+.dato span { display: block; font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-soft); }
+.dato strong { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.conteo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px dotted var(--ink-soft); overflow-wrap: anywhere; }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; border-bottom: 2px solid var(--ink); }
+td.nombre { white-space: nowrap; font-weight: bold; }
+.si { color: var(--ok); font-weight: bold; white-space: nowrap; }
+.no { color: var(--stamp); font-weight: bold; white-space: nowrap; }
+.sev {
+  display: inline-block; font-size: 11.5px; font-weight: bold; letter-spacing: .12em; text-transform: uppercase;
+  padding: 1px 8px; border: 2px solid currentColor; transform: rotate(-2deg);
+}
+.sev-critical, .sev-high { color: var(--stamp); }
+.sev-medium { color: var(--warn); }
+.sev-low { color: #3d4f7a; }
+.sev-info { color: var(--ink-soft); }
+.hallazgo { border: 1px solid var(--rule); background: rgba(251,243,223,.75); padding: 12px 14px; margin-bottom: 12px; }
+.hallazgo h3 { margin: 6px 0 6px; font-size: 15px; }
+.hallazgo .cat { font-size: 11.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--ink-soft); margin-left: 8px; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.etiquetas span { font-size: 12px; border: 1px solid var(--ink-soft); padding: 1px 6px; }
+.etiquetas .reportable { border-color: var(--ok); color: var(--ok); font-weight: bold; }
+.nota { border-left: 3px solid var(--stamp); padding-left: 8px; font-size: 13px; }
+.filtros { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.filtros button { font-size: 11.5px; padding: 4px 10px; }
+.filtros button[aria-pressed=false] { background: transparent; color: var(--ink); }
+.bitacora { max-height: 260px; overflow: auto; }
+.aviso { border: 2px solid var(--stamp); padding: 10px 12px; background: #fff3e6; font-size: 13.5px; }
+details summary { cursor: pointer; font-weight: bold; }
+footer { margin-top: 28px; border-top: 3px double var(--ink); padding-top: 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; text-align: center; }
+@media (max-width: 620px) {
+  header { padding-right: 0; display: flex; flex-direction: column; }
+  .stamp { position: static; align-self: flex-end; order: -1; width: 100px; height: 100px; }
+}
+@media print {
+  body { background: #fff; padding: 0; }
+  .folder { box-shadow: none; border: 0; padding: 0; background: none; }
+  .tab, .carga, .filtros, .no-print { display: none !important; }
+  .paper { box-shadow: none; }
+  .hallazgo { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div class="folder">
+<div class="tab">PROPIEDAD DE AGUILACALVA</div>
+<div class="paper">
+  <header>
+    <svg class="stamp" viewBox="0 0 200 200" role="img" aria-label="Sello Aguilacalva, CVP-Red-Unit, Top Secret">
+      <defs>
+        <path id="arcoArriba" d="M 30 100 A 70 70 0 0 1 170 100"/>
+        <path id="arcoAbajo" d="M 22 100 A 78 78 0 0 0 178 100"/>
+      </defs>
+      <g fill="none" stroke="currentColor">
+        <circle cx="100" cy="100" r="94" stroke-width="5"/>
+        <circle cx="100" cy="100" r="84" stroke-width="2"/>
+        <circle cx="100" cy="100" r="50" stroke-width="2"/>
+      </g>
+      <g fill="currentColor" font-family="Courier New, monospace" font-weight="bold">
+        <text font-size="19" letter-spacing="3"><textPath href="#arcoArriba" startOffset="50%" text-anchor="middle">AGUILACALVA</textPath></text>
+        <text font-size="15" letter-spacing="3"><textPath href="#arcoAbajo" startOffset="50%" text-anchor="middle">CVP-RED-UNIT</textPath></text>
+        <text x="100" y="96" font-size="17" text-anchor="middle" letter-spacing="1">TOP</text>
+        <text x="100" y="116" font-size="17" text-anchor="middle" letter-spacing="1">SECRET</text>
+        <text x="24" y="104" font-size="14">&#9733;</text>
+        <text x="164" y="104" font-size="14">&#9733;</text>
+      </g>
+    </svg>
+    <div class="meta">CVP-Red-Unit · Expediente de reconocimiento</div>
+    <h1>ShadowProbe</h1>
+    <p>Informe del escáner pasivo: respuesta HTTP, cabeceras de seguridad, cookies, TLS, tecnologías y hallazgos. Solo para activos dentro del alcance de un programa autorizado.</p>
+  </header>
+
+  <section class="carga" id="carga">
+    <h2>Carga del informe <small>reporte.json del CLI</small></h2>
+    <p class="ayuda">El navegador no puede escanear otros sitios (lo bloquea CORS), por eso el análisis lo hace el CLI y esta página lo muestra. Corré:</p>
+    <pre>python -m shadowprobe scan https://objetivo.dentro.del.alcance --scope scope.txt --handle tu_usuario --html reporte.html --json reporte.json</pre>
+    <p class="ayuda">Con <code>--html</code> ya tenés un archivo que se abre solo con doble clic. Si tenés el JSON, cargalo acá:</p>
+    <div class="drop" id="drop">
+      <span>Arrastrá el <strong>reporte.json</strong> a este recuadro</span>
+      <input type="file" id="archivo" accept=".json,application/json">
+    </div>
+    <div class="acciones">
+      <button type="button" class="sec" id="btnEjemplo">Ver expediente de ejemplo</button>
+      <span class="msg" id="msgCarga" role="status" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <div id="informe" hidden>
+    <div class="acciones no-print" id="barraObjetivo" style="margin-top:18px">
+      <label for="selObjetivo" class="meta">Objetivo</label>
+      <select id="selObjetivo"></select>
+      <button type="button" class="rojo" id="btnImprimir">Imprimir / PDF</button>
+    </div>
+
+    <h2>I. Resumen <small id="fecha"></small></h2>
+    <div class="ficha" id="ficha"></div>
+    <div class="conteo" id="conteo"></div>
+    <p class="ayuda" style="margin-top:8px">El puntaje es orientativo: suma pesos por severidad. Lo que decide si algo se paga es el impacto que puedas demostrar.</p>
+
+    <h2>II. Respuesta HTTP</h2>
+    <div id="respuesta"></div>
+
+    <h2>III. Cabeceras de seguridad</h2>
+    <table id="tablaCabeceras"><thead><tr><th>Cabecera</th><th>Estado</th><th>Valor</th></tr></thead><tbody></tbody></table>
+    <details style="margin-top:10px">
+      <summary>Todas las cabeceras de la respuesta</summary>
+      <table id="tablaTodas"><thead><tr><th>Nombre</th><th>Valor</th></tr></thead><tbody></tbody></table>
+    </details>
+
+    <h2>IV. Cookies</h2>
+    <div id="cookies"></div>
+
+    <h2>V. TLS</h2>
+    <div id="tls"></div>
+
+    <h2>VI. Tecnologías detectadas</h2>
+    <div id="tecnologias"></div>
+
+    <h2>VII. Hallazgos <small id="hallazgosTotal"></small></h2>
+    <div class="filtros" id="filtros"></div>
+    <div id="hallazgos"></div>
+
+    <h2>VIII. Bitácora del escaneo</h2>
+    <pre class="bitacora" id="bitacora"></pre>
+  </div>
+
+  <footer>Documento generado por ShadowProbe · Verificar cada hallazgo a mano antes de reportar</footer>
+</div>
+</div>
+
+<!-- El CLI reemplaza el contenido de este bloque con el reporte (--html). -->
+<script type="application/json" id="datosReporte">{"reports": [{"tool": "ShadowProbe", "version": "0.2.0", "target": "http://app.ejemplo.com/", "started_at": "2026-12-12T02:56:41.543001+00:00", "finished_at": "2026-12-12T02:56:41.546052+00:00", "response": {"final_url": "https://app.ejemplo.com/", "status": 200, "http_version": "HTTP/1.1", "security_headers": [{"name": "Strict-Transport-Security", "present": false, "value": null}, {"name": "Content-Security-Policy", "present": true, "value": "script-src 'self' 'unsafe-inline' https:"}, {"name": "X-Frame-Options", "present": false, "value": null}, {"name": "X-Content-Type-Options", "present": false, "value": null}, {"name": "Referrer-Policy", "present": false, "value": null}, {"name": "Permissions-Policy", "present": false, "value": null}, {"name": "Cross-Origin-Opener-Policy", "present": false, "value": null}], "cookies": [{"name": "PHPSESSID", "secure": false, "httponly": false, "samesite": null, "raw": "PHPSESSID=abc123; path=/"}, {"name": "lang", "secure": true, "httponly": false, "samesite": "Lax", "raw": "lang=es; Path=/; Secure; SameSite=Lax"}], "headers": {"content-type": "text/html; charset=utf-8", "server": "Apache/2.4.49 (Unix)", "x-powered-by": "PHP/7.4.3", "content-security-policy": "script-src 'self' 'unsafe-inline' https:", "set-cookie": "PHPSESSID=abc123; path=/, lang=es; Path=/; Secure; SameSite=Lax", "content-length": "148"}, "redirect_chain": [{"url": "http://app.ejemplo.com/", "status": 301, "location": "https://app.ejemplo.com/"}, {"url": "https://app.ejemplo.com/", "status": 200, "location": null}], "redirect_blocked_out_of_scope": null}, "tls": {"host": "app.ejemplo.com", "port": 443, "version": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384", "verified": true, "days_left": 74, "issuer": "Let's Encrypt", "san": ["app.ejemplo.com"], "legacy_protocols": {"TLSv1": false, "TLSv1.1": false}}, "technologies": [{"name": "Apache", "version": "2.4.49", "sources": ["header server"]}, {"name": "jQuery", "version": null, "sources": ["html"]}, {"name": "PHP", "version": "7.4.3", "sources": ["header x-powered-by", "cookie PHPSESSID"]}, {"name": "WordPress", "version": "6.4.2", "sources": ["html"]}], "findings": [{"id": "csp-unsafe-inline", "title": "CSP permite scripts inline (script-src 'unsafe-inline')", "severity": "low", "category": "headers", "description": "Con 'unsafe-inline' y sin nonces/hashes, la CSP no frena un XSS reflejado o almacenado: cualquier \u003cscript> o handler inyectado se ejecuta.", "evidence": ["Content-Security-Policy: script-src 'self' 'unsafe-inline' https:"], "recommendation": "Reemplazar 'unsafe-inline' por nonces o hashes.", "vrt": "Server Security Misconfiguration > Content Security Policy", "reportable_alone": false, "note": "Clave para justificar severidad si encontrás un XSS: la CSP no lo mitiga."}, {"id": "csp-wildcard-source", "title": "CSP con fuentes demasiado amplias en script-src", "severity": "low", "category": "headers", "description": "Fuentes como * , https: o data: permiten cargar scripts desde cualquier origen y anulan la protección contra XSS.", "evidence": ["Content-Security-Policy: script-src 'self' 'unsafe-inline' https:", "fuentes amplias: https:"], "recommendation": "Restringir a orígenes concretos o usar nonces con 'strict-dynamic'.", "vrt": "Server Security Misconfiguration > Content Security Policy", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "cookie-flags-PHPSESSID", "title": "Cookie 'PHPSESSID' sin Secure, HttpOnly, SameSite", "severity": "low", "category": "cookies", "description": "Parece una cookie de sesión: sin HttpOnly, un XSS puede robarla directamente.", "evidence": ["Set-Cookie: PHPSESSID=abc123; path=/"], "recommendation": "Setear Secure; HttpOnly; SameSite=Lax (o Strict) en cookies sensibles.", "vrt": "Server Security Misconfiguration > Missing Secure or HTTPOnly Cookie Flag", "reportable_alone": false, "note": "Útil para subir el impacto de un XSS (robo de sesión). Solo, suele ser N/A."}, {"id": "hsts-missing", "title": "Falta Strict-Transport-Security", "severity": "info", "category": "headers", "description": "Sin HSTS un atacante en la red puede forzar el primer acceso por HTTP (SSL stripping).", "evidence": [], "recommendation": "Strict-Transport-Security: max-age=31536000; includeSubDomains", "vrt": "Server Security Misconfiguration > Lack of Security Headers > Strict-Transport-Security", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "csp-no-object-src", "title": "CSP sin object-src", "severity": "info", "category": "headers", "description": "Sin object-src ni default-src se pueden cargar plugins (\u003cobject>/\u003cembed>).", "evidence": ["Content-Security-Policy: script-src 'self' 'unsafe-inline' https:"], "recommendation": "Agregar object-src 'none'.", "vrt": "Server Security Misconfiguration > Content Security Policy", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "csp-no-base-uri", "title": "CSP sin base-uri", "severity": "info", "category": "headers", "description": "Sin base-uri, una inyección de HTML puede meter \u003cbase href> y redirigir scripts relativos a un dominio del atacante (incluso con nonces).", "evidence": ["Content-Security-Policy: script-src 'self' 'unsafe-inline' https:"], "recommendation": "Agregar base-uri 'none' o 'self'.", "vrt": "Server Security Misconfiguration > Content Security Policy", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "clickjacking-unprotected", "title": "Sin protección contra framing (X-Frame-Options / frame-ancestors)", "severity": "info", "category": "headers", "description": "La página puede embeberse en un iframe ajeno. Solo es reportable si hay una acción sensible de un clic (cambiar email, borrar cuenta, aprobar OAuth).", "evidence": [], "recommendation": "Agregar frame-ancestors 'self' en la CSP o X-Frame-Options: DENY.", "vrt": "Server Security Misconfiguration > Clickjacking > Non-Sensitive Action", "reportable_alone": false, "note": "Armá un PoC con una acción sensible concreta; sin eso es N/A."}, {"id": "nosniff-missing", "title": "Falta X-Content-Type-Options: nosniff", "severity": "info", "category": "headers", "description": "El navegador puede interpretar respuestas con otro tipo MIME (MIME sniffing).", "evidence": [], "recommendation": "X-Content-Type-Options: nosniff", "vrt": "Server Security Misconfiguration > Lack of Security Headers > X-Content-Type-Options", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "referrer-policy-missing", "title": "Falta Referrer-Policy", "severity": "info", "category": "headers", "description": "Sin política explícita, el navegador usa strict-origin-when-cross-origin. Revisá si hay tokens en la URL que puedan filtrarse por Referer.", "evidence": [], "recommendation": "Referrer-Policy: strict-origin-when-cross-origin (o no-referrer).", "vrt": "Server Security Misconfiguration > Lack of Security Headers > Referrer-Policy", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "disclosure-server", "title": "Divulgación de tecnología/versión en server", "severity": "info", "category": "disclosure", "description": "La cabecera expone software y versión. Sirve para buscar CVEs de esa versión; por sí sola casi nunca se acepta.", "evidence": ["server: Apache/2.4.49 (Unix)"], "recommendation": "Ocultar banners y versiones en las cabeceras.", "vrt": "Server Security Misconfiguration > Fingerprinting/Banner Disclosure", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "disclosure-x-powered-by", "title": "Divulgación de tecnología/versión en x-powered-by", "severity": "info", "category": "disclosure", "description": "La cabecera expone software y versión. Sirve para buscar CVEs de esa versión; por sí sola casi nunca se acepta.", "evidence": ["x-powered-by: PHP/7.4.3"], "recommendation": "Ocultar banners y versiones en las cabeceras.", "vrt": "Server Security Misconfiguration > Fingerprinting/Banner Disclosure", "reportable_alone": false, "note": "Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto)."}, {"id": "cookie-flags-lang", "title": "Cookie 'lang' sin HttpOnly", "severity": "info", "category": "cookies", "description": "Faltan flags recomendados en la cookie.", "evidence": ["Set-Cookie: lang=es; Path=/; Secure; SameSite=Lax"], "recommendation": "Setear Secure; HttpOnly; SameSite=Lax (o Strict) en cookies sensibles.", "vrt": "Server Security Misconfiguration > Missing Secure or HTTPOnly Cookie Flag", "reportable_alone": false, "note": "Útil para subir el impacto de un XSS (robo de sesión). Solo, suele ser N/A."}], "summary": {"risk_score": 24, "by_severity": {"critical": 0, "high": 0, "medium": 0, "low": 3, "info": 9}, "reportable_alone": 0, "requests_sent": 2}, "log": ["[init] objetivo http://app.ejemplo.com/", "[http] 301 http://app.ejemplo.com/ -> https://app.ejemplo.com/", "[http] 200 https://app.ejemplo.com/", "[passive] 12 observaciones, 4 tecnologías", "[tls] TLSv1.3", "[done] 2 requests HTTP enviados"]}, {"tool": "ShadowProbe", "version": "0.2.0", "target": "https://www.ejemplo.com/", "started_at": "2026-12-12T02:56:41.546133+00:00", "finished_at": "2026-12-12T02:56:41.546637+00:00", "response": {"final_url": "https://www.ejemplo.com/", "status": 200, "http_version": "HTTP/1.1", "security_headers": [{"name": "Strict-Transport-Security", "present": true, "value": "max-age=63072000; includeSubDomains"}, {"name": "Content-Security-Policy", "present": true, "value": "default-src 'self'; script-src 'nonce-r4nd' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"}, {"name": "X-Frame-Options", "present": false, "value": null}, {"name": "X-Content-Type-Options", "present": true, "value": "nosniff"}, {"name": "Referrer-Policy", "present": true, "value": "no-referrer"}, {"name": "Permissions-Policy", "present": false, "value": null}, {"name": "Cross-Origin-Opener-Policy", "present": false, "value": null}], "cookies": [], "headers": {"content-type": "text/html", "strict-transport-security": "max-age=63072000; includeSubDomains", "content-security-policy": "default-src 'self'; script-src 'nonce-r4nd' 'strict-dynamic'; object-src 'none'; base-uri 'none'; frame-ancestors 'self'", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "server": "cloudflare", "cf-ray": "8a1b2c3d4e5f-EZE", "content-length": "59"}, "redirect_chain": [{"url": "https://www.ejemplo.com/", "status": 200, "location": null}], "redirect_blocked_out_of_scope": null}, "tls": {"host": "www.ejemplo.com", "port": 443, "version": "TLSv1.3", "cipher": "TLS_AES_256_GCM_SHA384", "verified": true, "days_left": 74, "issuer": "Let's Encrypt", "san": ["www.ejemplo.com"], "legacy_protocols": {"TLSv1": false, "TLSv1.1": false}}, "technologies": [{"name": "Cloudflare", "version": null, "sources": ["header server", "header cf-ray"]}, {"name": "Next.js", "version": null, "sources": ["html"]}], "findings": [], "summary": {"risk_score": 0, "by_severity": {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0}, "reportable_alone": 0, "requests_sent": 1}, "log": ["[init] objetivo https://www.ejemplo.com/", "[http] 200 https://www.ejemplo.com/", "[passive] 0 observaciones, 2 tecnologías", "[tls] TLSv1.3", "[done] 1 requests HTTP enviados"]}]}</script>
+<script type="application/json" id="datosEjemplo">null</script>
+<script>
+(function () {
+  "use strict";
+  var SEVERIDADES = ["critical", "high", "medium", "low", "info"];
+  var NOMBRES_SEV = { critical: "Crítica", high: "Alta", medium: "Media", low: "Baja", info: "Info" };
+  var reportes = [];
+  var filtroSev = {};
+
+  function $(id) { return document.getElementById(id); }
+  // Todo el contenido del reporte viene del sitio escaneado: se escribe solo con textContent.
+  function el(tag, attrs, hijos) {
+    var n = document.createElement(tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === "text") { n.textContent = attrs[k]; }
+        else if (k === "class") { n.className = attrs[k]; }
+        else { n.setAttribute(k, attrs[k]); }
+      });
+    }
+    (hijos || []).forEach(function (h) { if (h) { n.appendChild(h); } });
+    return n;
+  }
+  function vacio(nodo) { while (nodo.firstChild) { nodo.removeChild(nodo.firstChild); } }
+  function texto(t, clase) { return el("p", { text: t, "class": clase || "ayuda" }); }
+  function dato(etiqueta, valor) {
+    return el("div", { "class": "dato" }, [el("span", { text: etiqueta }), el("strong", { text: String(valor) })]);
+  }
+  function fila(celdas) {
+    return el("tr", null, celdas.map(function (c) {
+      if (c instanceof Node) { return el("td", null, [c]); }
+      return el("td", { text: c == null ? "" : String(c) });
+    }));
+  }
+  function siNo(valor) { return el("span", { "class": valor ? "si" : "no", text: valor ? "✔ Sí" : "✘ No" }); }
+  function fechaLocal(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? (iso || "") : d.toLocaleString("es-AR");
+  }
+
+  function mostrarMensaje(t, error) {
+    var m = $("msgCarga");
+    m.textContent = t;
+    m.className = "msg" + (error ? " error" : "");
+  }
+
+  function cargar(datos, origen) {
+    var lista = datos && Array.isArray(datos.reports) ? datos.reports : (datos && datos.target ? [datos] : null);
+    if (!lista || !lista.length) {
+      mostrarMensaje(origen + " no parece un reporte de ShadowProbe (falta 'reports').", true);
+      return;
+    }
+    reportes = lista;
+    var sel = $("selObjetivo");
+    vacio(sel);
+    lista.forEach(function (r, i) { sel.appendChild(el("option", { value: String(i), text: r.target })); });
+    sel.disabled = lista.length < 2;
+    mostrarMensaje("Cargado: " + origen + " (" + lista.length + " objetivo" + (lista.length > 1 ? "s" : "") + ").");
+    $("informe").hidden = false;
+    mostrar(lista[0]);
+  }
+
+  function mostrar(r) {
+    var resumen = r.summary || {};
+    var resp = r.response || {};
+    var hallazgos = Array.isArray(r.findings) ? r.findings : [];
+    var tecnos = Array.isArray(r.technologies) ? r.technologies : [];
+    var porSev = resumen.by_severity || {};
+
+    $("fecha").textContent = fechaLocal(r.started_at);
+
+    var ficha = $("ficha"); vacio(ficha);
+    ficha.appendChild(dato("Objetivo", r.target));
+    ficha.appendChild(dato("URL final", resp.final_url || "sin respuesta"));
+    ficha.appendChild(dato("Estado HTTP", resp.status || "—"));
+    ficha.appendChild(dato("Riesgo orientativo", (resumen.risk_score || 0) + "/100"));
+    ficha.appendChild(dato("Requests enviados", resumen.requests_sent == null ? "—" : resumen.requests_sent));
+    ficha.appendChild(dato("Reportables solos", resumen.reportable_alone || 0));
+
+    var conteo = $("conteo"); vacio(conteo);
+    SEVERIDADES.forEach(function (s) {
+      conteo.appendChild(el("span", { "class": "sev sev-" + s, text: NOMBRES_SEV[s] + ": " + (porSev[s] || 0) }));
+    });
+
+    // Respuesta
+    var cont = $("respuesta"); vacio(cont);
+    if (!resp.final_url) {
+      cont.appendChild(el("div", { "class": "aviso", text: "No hubo respuesta del objetivo. Revisá la bitácora (sección VIII): suele ser un error de conexión, DNS o un bloqueo." }));
+    } else {
+      var cadena = Array.isArray(resp.redirect_chain) ? resp.redirect_chain : [];
+      var tablaR = el("table", null, [el("thead", null, [el("tr", null, [el("th", { text: "Paso" }), el("th", { text: "Estado" }), el("th", { text: "URL" }), el("th", { text: "Redirige a" })])])]);
+      var tb = el("tbody");
+      cadena.forEach(function (h, i) { tb.appendChild(fila([i + 1, h.status, h.url, h.location || "—"])); });
+      tablaR.appendChild(tb);
+      cont.appendChild(tablaR);
+      if (resp.redirect_blocked_out_of_scope) {
+        cont.appendChild(el("p", { "class": "nota", text: "Redirección fuera de alcance NO seguida: " + resp.redirect_blocked_out_of_scope }));
+      }
+      if (resp.http_version) { cont.appendChild(texto("Protocolo: " + resp.http_version)); }
+    }
+
+    // Cabeceras de seguridad
+    var tbody = $("tablaCabeceras").tBodies[0]; vacio(tbody);
+    var sec = Array.isArray(resp.security_headers) ? resp.security_headers : [];
+    if (!sec.length && resp.headers) {
+      ["Strict-Transport-Security", "Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy", "Permissions-Policy"].forEach(function (h) {
+        var v = buscarCabecera(resp.headers, h);
+        sec.push({ name: h, present: v != null, value: v });
+      });
+    }
+    if (!sec.length) { tbody.appendChild(fila(["—", "—", "Sin datos"])); }
+    sec.forEach(function (h) { tbody.appendChild(fila([h.name, siNo(h.present), h.value || "—"])); });
+    var todas = $("tablaTodas").tBodies[0]; vacio(todas);
+    Object.keys(resp.headers || {}).forEach(function (k) { todas.appendChild(fila([k, resp.headers[k]])); });
+
+    // Cookies
+    var cc = $("cookies"); vacio(cc);
+    var cookies = Array.isArray(resp.cookies) ? resp.cookies : [];
+    if (!cookies.length) {
+      cc.appendChild(texto("La respuesta no setea cookies."));
+    } else {
+      var tc = el("table", null, [el("thead", null, [el("tr", null, ["Nombre", "Secure", "HttpOnly", "SameSite"].map(function (t) { return el("th", { text: t }); }))])]);
+      var tcb = el("tbody");
+      cookies.forEach(function (c) { tcb.appendChild(fila([c.name, siNo(c.secure), siNo(c.httponly), c.samesite || "— (no definido)"])); });
+      tc.appendChild(tcb);
+      cc.appendChild(tc);
+    }
+
+    // TLS
+    var tl = $("tls"); vacio(tl);
+    var t = r.tls;
+    if (!t) {
+      tl.appendChild(texto("Sin inspección TLS (sitio por HTTP o se usó --no-tls)."));
+    } else if (t.error && !t.version) {
+      tl.appendChild(el("div", { "class": "aviso", text: "No se pudo inspeccionar TLS: " + t.error }));
+    } else {
+      var ft = el("div", { "class": "ficha" });
+      ft.appendChild(dato("Versión", t.version || "—"));
+      ft.appendChild(dato("Cifrado", t.cipher || "—"));
+      ft.appendChild(dato("Certificado válido", t.verified ? "Sí" : "No"));
+      ft.appendChild(dato("Emisor", t.issuer || "—"));
+      ft.appendChild(dato("Vence en", t.days_left == null ? "—" : t.days_left + " días"));
+      var leg = t.legacy_protocols || {};
+      ft.appendChild(dato("TLS 1.0 / 1.1", Object.keys(leg).map(function (k) { return k + ": " + (leg[k] === true ? "acepta" : leg[k] === false ? "rechaza" : "no probado"); }).join(" · ") || "—"));
+      tl.appendChild(ft);
+      if (Array.isArray(t.san) && t.san.length) { tl.appendChild(texto("SAN: " + t.san.join(", "))); }
+    }
+
+    // Tecnologías
+    var tt = $("tecnologias"); vacio(tt);
+    if (!tecnos.length) {
+      tt.appendChild(texto("No se identificaron tecnologías."));
+    } else {
+      var tabT = el("table", null, [el("thead", null, [el("tr", null, ["Tecnología", "Versión", "Detectada en"].map(function (x) { return el("th", { text: x }); }))])]);
+      var tbT = el("tbody");
+      tecnos.forEach(function (x) { tbT.appendChild(fila([x.name, x.version || "—", (x.sources || []).join(", ")])); });
+      tabT.appendChild(tbT);
+      tt.appendChild(tabT);
+      tt.appendChild(texto("Con versión a la vista, buscá CVEs de esa versión exacta antes de reportar nada."));
+    }
+
+    // Hallazgos
+    $("hallazgosTotal").textContent = hallazgos.length + " en total";
+    SEVERIDADES.forEach(function (s) { if (!(s in filtroSev)) { filtroSev[s] = true; } });
+    var filtros = $("filtros"); vacio(filtros);
+    SEVERIDADES.forEach(function (s) {
+      var n = hallazgos.filter(function (h) { return h.severity === s; }).length;
+      var b = el("button", { type: "button", "aria-pressed": String(filtroSev[s]), text: NOMBRES_SEV[s] + " (" + n + ")" });
+      b.addEventListener("click", function () { filtroSev[s] = !filtroSev[s]; mostrar(r); });
+      filtros.appendChild(b);
+    });
+    var lista = $("hallazgos"); vacio(lista);
+    var visibles = hallazgos.filter(function (h) { return filtroSev[h.severity] !== false; });
+    if (!hallazgos.length) { lista.appendChild(texto("Sin observaciones para este objetivo.")); }
+    else if (!visibles.length) { lista.appendChild(texto("Todos los hallazgos están ocultos por el filtro.")); }
+    visibles.forEach(function (h) {
+      var caja = el("article", { "class": "hallazgo" });
+      caja.appendChild(el("div", null, [
+        el("span", { "class": "sev sev-" + h.severity, text: NOMBRES_SEV[h.severity] || h.severity }),
+        el("span", { "class": "cat", text: h.category || "" })
+      ]));
+      caja.appendChild(el("h3", { text: h.title }));
+      caja.appendChild(el("p", { text: h.description || "" }));
+      if (Array.isArray(h.evidence) && h.evidence.length) { caja.appendChild(el("pre", { text: h.evidence.join("\n") })); }
+      if (h.recommendation) { caja.appendChild(el("p", null, [el("strong", { text: "Recomendación: " }), document.createTextNode(h.recommendation)])); }
+      if (h.note) { caja.appendChild(el("p", { "class": "nota", text: h.note })); }
+      var et = el("div", { "class": "etiquetas" });
+      if (h.vrt) { et.appendChild(el("span", { text: "VRT: " + h.vrt })); }
+      et.appendChild(el("span", { "class": h.reportable_alone ? "reportable" : "", text: h.reportable_alone ? "Reportable solo" : "Pista / encadenar" }));
+      caja.appendChild(et);
+      lista.appendChild(caja);
+    });
+
+    $("bitacora").textContent = (r.log || []).join("\n") || "Sin bitácora.";
+  }
+
+  function buscarCabecera(headers, nombre) {
+    var clave = Object.keys(headers).filter(function (k) { return k.toLowerCase() === nombre.toLowerCase(); })[0];
+    return clave ? headers[clave] : null;
+  }
+
+  function leerArchivo(archivo) {
+    if (!archivo) { return; }
+    var lector = new FileReader();
+    lector.onload = function () {
+      try { cargar(JSON.parse(lector.result), archivo.name); }
+      catch (e) { mostrarMensaje("No se pudo leer " + archivo.name + ": " + e.message, true); }
+    };
+    lector.readAsText(archivo);
+  }
+
+  function leerIncrustado(id) {
+    try { return JSON.parse($(id).textContent); } catch (e) { return null; }
+  }
+
+  $("archivo").addEventListener("change", function () { leerArchivo(this.files[0]); });
+  var drop = $("drop");
+  ["dragenter", "dragover"].forEach(function (t) { drop.addEventListener(t, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+  ["dragleave", "drop"].forEach(function (t) { drop.addEventListener(t, function () { drop.classList.remove("over"); }); });
+  drop.addEventListener("drop", function (e) { e.preventDefault(); leerArchivo(e.dataTransfer.files[0]); });
+  $("selObjetivo").addEventListener("change", function () { mostrar(reportes[Number(this.value)]); });
+  $("btnImprimir").addEventListener("click", function () { window.print(); });
+
+  var ejemplo = leerIncrustado("datosEjemplo");
+  var btnEjemplo = $("btnEjemplo");
+  if (ejemplo) { btnEjemplo.addEventListener("click", function () { cargar(ejemplo, "ejemplo (datos ficticios)"); }); }
+  else { btnEjemplo.hidden = true; }
+
+  var incrustado = leerIncrustado("datosReporte");
+  if (incrustado) {
+    $("carga").hidden = true;
+    cargar(incrustado, "reporte incrustado");
+  }
+})();
+</script>
+</body>
+</html>

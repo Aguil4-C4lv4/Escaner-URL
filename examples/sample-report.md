@@ -6,7 +6,7 @@
 
 - URL final: `https://app.ejemplo.com/`
 - Estado HTTP: 200
-- Fecha: 2026-12-10T16:44:23.721869+00:00
+- Fecha: 2026-12-12T02:56:41.543001+00:00
 - Requests enviados: 2
 - Puntaje de riesgo orientativo: 24/100
 - TLS: TLSv1.3, vence en 74 días
@@ -51,7 +51,7 @@ fuentes amplias: https:
 
 **Recomendación:** Restringir a orígenes concretos o usar nonces con 'strict-dynamic'.
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [LOW] Cookie 'PHPSESSID' sin Secure, HttpOnly, SameSite
 
@@ -77,7 +77,7 @@ Sin HSTS un atacante en la red puede forzar el primer acceso por HTTP (SSL strip
 
 **Recomendación:** Strict-Transport-Security: max-age=31536000; includeSubDomains
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [INFO] CSP sin object-src
 
@@ -92,7 +92,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-inline' https:
 
 **Recomendación:** Agregar object-src 'none'.
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [INFO] CSP sin base-uri
 
@@ -107,7 +107,7 @@ Content-Security-Policy: script-src 'self' 'unsafe-inline' https:
 
 **Recomendación:** Agregar base-uri 'none' o 'self'.
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [INFO] Sin protección contra framing (X-Frame-Options / frame-ancestors)
 
@@ -129,7 +129,7 @@ El navegador puede interpretar respuestas con otro tipo MIME (MIME sniffing).
 
 **Recomendación:** X-Content-Type-Options: nosniff
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [INFO] Falta Referrer-Policy
 
@@ -140,7 +140,7 @@ Sin política explícita, el navegador usa strict-origin-when-cross-origin. Revi
 
 **Recomendación:** Referrer-Policy: strict-origin-when-cross-origin (o no-referrer).
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [INFO] Divulgación de tecnología/versión en server
 
@@ -155,7 +155,7 @@ server: Apache/2.4.49 (Unix)
 
 **Recomendación:** Ocultar banners y versiones en las cabeceras.
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [INFO] Divulgación de tecnología/versión en x-powered-by
 
@@ -170,7 +170,7 @@ x-powered-by: PHP/7.4.3
 
 **Recomendación:** Ocultar banners y versiones en las cabeceras.
 
-_Nota:_ Por sí sola, la falta de esta cabecera suele cerrarse como informativa o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
+_Nota:_ Por sí solo, esto suele cerrarse como informativo o N/A. Usala como pista para encadenar con otro bug (por ejemplo, XSS o clickjacking con impacto).
 
 #### [INFO] Cookie 'lang' sin HttpOnly
 
@@ -191,7 +191,7 @@ _Nota:_ Útil para subir el impacto de un XSS (robo de sesión). Solo, suele ser
 
 - URL final: `https://www.ejemplo.com/`
 - Estado HTTP: 200
-- Fecha: 2026-12-10T16:44:23.724989+00:00
+- Fecha: 2026-12-12T02:56:41.546133+00:00
 - Requests enviados: 1
 - Puntaje de riesgo orientativo: 0/100
 - TLS: TLSv1.3, vence en 74 días

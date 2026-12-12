@@ -29,15 +29,23 @@ pip install -r requirements.txt
    ```bash
    python -m shadowprobe scan https://www.ejemplo.com \
      --scope scope.txt --handle tu_usuario --rate 2 \
-     --json reporte.json --md reporte.md
+     --html reporte.html --json reporte.json --md reporte.md
    ```
 
    También podés pasar una lista con `-i urls.txt` y cabeceras extra con
    `-H "X-Bugcrowd-Research: tu_usuario"`.
 
-3. Abrí el visor: `python -m http.server` en la carpeta del repo, entrá a
-   `http://localhost:8000` y arrastrá `reporte.json`. El botón "Ver reporte de ejemplo"
-   carga `examples/sample-report.json`.
+3. Abrí `reporte.html` con doble clic: es un expediente autocontenido (no necesita servidor
+   ni otros archivos) con el resumen, la cadena de redirecciones, las cabeceras de seguridad,
+   cookies, TLS, tecnologías y hallazgos filtrables por severidad. Tiene botón para imprimir o
+   guardar como PDF.
+
+   `index.html` es el mismo visor vacío: abrilo y arrastrá un `reporte.json`, o tocá
+   "Ver expediente de ejemplo". Si cambiás `shadowprobe/viewer.html`, regeneralo con
+   `python tools/build_index.py`.
+
+> El navegador no puede escanear otros dominios por su cuenta (CORS no deja leer cabeceras
+> ajenas), así que el análisis siempre lo hace el CLI y la página solo lo muestra.
 
 ## Barandas de seguridad
 
